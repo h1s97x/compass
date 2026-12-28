@@ -27,8 +27,7 @@ ZenKit 统一风格的原生 Android 指南针应用：磁力计 + 加速度计�
 
 ```
 app/src/main/kotlin/com/zenkit/compass/
-├── CompassApplication.kt        # Application，持有 AppContainer
-├── AppContainer.kt              # 手动依赖容器（传感器源、设置存储）
+├── CompassApplication.kt        # Application 与 AppContainer（手动依赖容器：传感器源、设置存储）
 ├── MainActivity.kt              # 单 Activity，edge-to-edge，组装 Compose 主题与界面
 ├── data/
 │   └── SettingsStore.kt         # 设置存储接口 + SharedPreferences 实现
@@ -65,6 +64,12 @@ app/src/test/java/com/zenkit/compass/   # 领域、传感器精度、ViewModel �
 
 - 版本号位于 `gradle.properties`（`VERSION_NAME=0.1.0`、`VERSION_CODE=1`），`applicationId` 为 `com.zenkit.compass`。
 - 环境变量参考：`JAVA_HOME=C:/Program Files/Java/jdk-22`、`ANDROID_HOME=C:/Users/1/AppData/Local/Android/Sdk`。
+
+## 验证状态
+
+- 单元测试 41 项全部通过（`:app:testDebugUnitTest`），`:app:assembleDebug` 构建成功。
+- 已在模拟器（API 36，1080x2400 竖屏）实测主流程：启动、深浅色主题、表盘与读数随注入的加速度计 / 磁力计数据更新、真北 / 磁偏角、设置持久化、8 字校准指引对话框。
+- 尚未覆盖项（真机传感器、低 / 不可靠精度与无传感器等异常界面、小屏与横屏适配）及逐项记录见 [TODO.md](TODO.md)。
 
 ## 权限
 
