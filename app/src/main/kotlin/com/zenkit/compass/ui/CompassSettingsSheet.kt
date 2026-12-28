@@ -81,6 +81,7 @@ fun CompassSettingsSheet(
                 SettingsRow(
                     title = stringResource(R.string.settings_true_north_title),
                     subtitle = stringResource(R.string.settings_true_north_subtitle),
+                    onClick = { onTrueNorthChange(!settings.trueNorthEnabled) },
                     trailing = {
                         CompassSwitch(
                             checked = settings.trueNorthEnabled,

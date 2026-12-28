@@ -17,8 +17,8 @@
     <string name="compass_mode_true_north">真北方向 · 磁偏角 %1$s</string>
     <string name="compass_waiting_reading">正在读取传感器数据…</string>
     <string name="compass_accuracy_label">传感器精度：%1$s</string>
-    <string name="compass_accuracy_hint_good">传感器工作正常，可随时查看 8 字校准指引</string>
-    <string name="compass_accuracy_hint_medium">精度一般，可在空中缓慢画「8」字提升精度</string>
+    <string name="compass_accuracy_hint_good">传感器工作正常，可查看 8 字校准指引</string>
+    <string name="compass_accuracy_hint_medium">精度一般，可缓慢画「8」字校准</string>
     <string name="compass_accuracy_hint_unknown">正在等待传感器精度信息…</string>
     <string name="compass_calibration_guide">校准指引</string>
 
