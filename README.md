@@ -79,3 +79,7 @@ app/src/test/java/com/zenkit/compass/   # 领域、传感器精度、ViewModel �
 - **未做平板 / 横屏专门适配**：页面为纵向单列、可滚动布局，小屏与横屏可显示但不做专门排版。
 
 更多待办与验证记录见 [TODO.md](TODO.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 开源，Copyright (c) 2026 h1s97x。
