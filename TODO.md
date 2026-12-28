@@ -11,9 +11,12 @@
 
 ## 工程与质量
 
-- [ ] **替换占位图标**：ZenKit 图标包（`zenkit-app-icons` / `zenkit-app-icons-v2`）暂无指南针图标，当前为占位自适应图标（`res/drawable/ic_launcher_background.xml` + `ic_launcher_foreground.xml`，靛蓝 `#5B5FE6` 底色 + 罗盘指针），待官方出图后单独替换并回顾图标画布安全区。
 - [ ] **UI 层自动化测试**：当前 41 个 JVM 单测覆盖领域层、传感器精度映射与 ViewModel；Compose UI 与真机传感器链路尚无仪器测试。
 - [ ] **CI 流水线**：仓库暂未配置 GitHub Actions / CNB 等持续集成，单测与构建目前本地手动执行。
+
+## 图标
+
+- [x] 已接入 ZenKit v2 图标包 `compass` 正式图标（深海蓝 #1A6F8C，四向断开圆环 + 55% / 白色双色指针 + 中心轴）：432×432 自适应前景 / 背景 PNG（`mipmap-xxxhdpi`）+ 五档密度传统 `ic_launcher.png` / `ic_launcher_round.png` 兜底 + `mipmap-anydpi-v26` 自适应配置，移除原有矢量图标。图标包未提供 monochrome 单色层，未接入 API 33+ 主题图标。
 
 ## 验证记录
 

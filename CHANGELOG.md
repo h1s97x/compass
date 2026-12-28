@@ -7,6 +7,7 @@
 ### 变更
 
 - 许可证统一为 Apache License 2.0（版权行 `Copyright 2026 H1S97X`），`LICENSE` 全文替换为 Apache-2.0 标准文本，README 许可证说明同步更新。
+- 启动图标接入 ZenKit v2 图标包 `compass` 正式资产（深海蓝 #1A6F8C，四向断开圆环 + 55% / 白色双色指针 + 中心轴）：432×432 自适应前景 / 背景 PNG（`mipmap-xxxhdpi`）、五档密度 `ic_launcher.png` / `ic_launcher_round.png` 兜底与 `mipmap-anydpi-v26` 自适应配置，移除原有占位矢量 drawable；图标包未提供 monochrome 单色层，未接入 API 33+ 主题图标。
 
 ## [0.1.0] - 2026-12-28
 

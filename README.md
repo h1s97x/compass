@@ -12,6 +12,7 @@ ZenKit 统一风格的原生 Android 指南针应用：磁力计 + 加速度计�
 - **异常提示**：缺少加速度计 / 缺少磁力计 / 均缺失时显示对应中文提示与「重新检测」；注册后 3 秒内未收到完整数据对显示超时卡片；连续 20 次无效读数（零向量、NaN、磁场与重力几乎平行）显示数据异常卡片；所有异常卡片均提供重试按钮。
 - **深色模式**：跟随系统 / 浅色 / 深色三档，选择持久化到 SharedPreferences，切换时同步状态栏与导航栏图标明暗。
 - **设置持久化**：真北开关、磁偏角、主题均保存在本地 `zenkit_compass` SharedPreferences。
+- **应用图标**：已接入 ZenKit v2 图标包 `compass`（深海蓝 #1A6F8C，四向断开圆环 + 55% / 白色双色指针 + 中心轴）：432×432 自适应前景 / 背景 PNG（`mipmap-xxxhdpi`）+ 五档密度传统 `ic_launcher.png` / `ic_launcher_round.png` 兜底 + `mipmap-anydpi-v26` 自适应配置，Manifest 使用 `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`；图标包未提供 monochrome 单色层，未接入 API 33+ 主题图标。
 
 ## 技术栈
 
@@ -50,6 +51,10 @@ app/src/main/kotlin/com/zenkit/compass/
     ├── ZenComponents.kt         # 卡片、按钮、设置行、开关等统一组件
     └── theme/CompassTheme.kt    # 浅色 / 深色配色与形状
 app/src/test/java/com/zenkit/compass/   # 领域、传感器精度、ViewModel 单元测试
+app/src/main/res/
+├── mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/  # 五档密度传统 ic_launcher.png / ic_launcher_round.png 兜底
+├── mipmap-xxxhdpi/              # 432×432 自适应前景 / 背景 PNG（ic_launcher_foreground.png / ic_launcher_background.png）
+└── mipmap-anydpi-v26/           # Adaptive Icon 配置（ic_launcher.xml / ic_launcher_round.xml）
 ```
 
 ## 构建与测试
@@ -80,7 +85,6 @@ app/src/test/java/com/zenkit/compass/   # 领域、传感器精度、ViewModel �
 - **真北为手动磁偏角**：不做基于定位的自动磁偏角（需要定位权限与在线/离线地磁模型），仅提供 ±30°、0.5° 步进的手动设置。
 - **不做陀螺仪融合**：航向仅由加速度计与磁力计计算，响应略慢于旋转矢量 / 陀螺仪融合方案；后续可选优化见 `TODO.md`。
 - **校准依赖系统精度反馈**：不直接调用厂商校准接口，用户按 8 字指引旋转设备后由系统 `onAccuracyChanged` 反映精度提升。
-- **占位图标**：ZenKit 图标包暂无指南针图标，当前使用简洁占位自适应图标（靛蓝 `#5B5FE6` 底色 + 罗盘指针），后续替换为官方图标。
 - **未做平板 / 横屏专门适配**：页面为纵向单列、可滚动布局，小屏与横屏可显示但不做专门排版。
 
 更多待办与验证记录见 [TODO.md](TODO.md)，变更历史见 [CHANGELOG.md](CHANGELOG.md)。
