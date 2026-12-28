@@ -2,6 +2,12 @@
 
 本文件格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [Unreleased]
+
+### 变更
+
+- 许可证统一为 Apache License 2.0（版权行 `Copyright 2026 H1S97X`），`LICENSE` 全文替换为 Apache-2.0 标准文本，README 许可证说明同步更新。
+
 ## [0.1.0] - 2026-12-28
 
 首个可运行 MVP（版本号 0.1.0，versionCode 1）。

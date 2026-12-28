@@ -87,4 +87,6 @@ app/src/test/java/com/zenkit/compass/   # 领域、传感器精度、ViewModel �
 
 ## 许可证
 
-本项目采用 [MIT License](LICENSE) 开源，Copyright (c) 2026 h1s97x。
+本项目采用 [Apache License 2.0](LICENSE)。
+
+Copyright 2026 H1S97X
