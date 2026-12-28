@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">指南针</string>
+    <string name="action_ok">知道了</string>
+    <string name="action_retry">重试</string>
+
+    <!-- 顶部 -->
+    <string name="compass_title">指南针</string>
+    <string name="compass_subtitle_magnetic">磁北模式</string>
+    <string name="compass_subtitle_true_north">真北模式 · 磁偏角 %1$s</string>
+    <string name="compass_settings">设置</string>
+
+    <!-- 读数与精度 -->
+    <string name="compass_degree_format">%1$d°</string>
+    <string name="compass_direction_desc">当前方位 %1$s，%2$d 度</string>
+    <string name="compass_mode_magnetic">磁北方向</string>
+    <string name="compass_mode_true_north">真北方向 · 磁偏角 %1$s</string>
+    <string name="compass_waiting_reading">正在读取传感器数据…</string>
+    <string name="compass_accuracy_label">传感器精度：%1$s</string>
+    <string name="compass_accuracy_hint_good">传感器工作正常，可随时查看 8 字校准指引</string>
+    <string name="compass_accuracy_hint_medium">精度一般，可在空中缓慢画「8」字提升精度</string>
+    <string name="compass_accuracy_hint_unknown">正在等待传感器精度信息…</string>
+    <string name="compass_calibration_guide">校准指引</string>
+
+    <!-- 8 字校准 -->
+    <string name="calibration_title">8 字校准</string>
+    <string name="calibration_step_1">手持手机，保持屏幕朝向自己，远离金属物体与磁吸配件</string>
+    <string name="calibration_step_2">在空中缓慢画「8」字，横放或竖放均可，重复 3–5 次</string>
+    <string name="calibration_step_3">观察精度提示，直到精度提升为「中」或「高」</string>
+    <string name="calibration_anim_desc">8 字校准示意动画</string>
+    <string name="calibration_current_accuracy">当前精度：%1$s</string>
+    <string name="calibration_card_title">需要校准磁力计</string>
+    <string name="calibration_card_message">请手持手机在空中缓慢画「8」字数次，并远离金属物体与磁吸配件</string>
+    <string name="calibration_accuracy_value">精度：%1$s</string>
+    <string name="calibration_view_guide">查看指引</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_direction_section">方向</string>
+    <string name="settings_true_north_title">真北方向</string>
+    <string name="settings_true_north_subtitle">使用磁偏角将磁北修正为真北</string>
+    <string name="settings_declination_title">磁偏角</string>
+    <string name="settings_declination_hint">东偏为正、西偏为负，请按所在地区设置（-30.0° ~ +30.0°）</string>
+    <string name="settings_declination_decrease">减小磁偏角</string>
+    <string name="settings_declination_increase">增大磁偏角</string>
+    <string name="settings_appearance_section">外观</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_calibration_section">校准与精度</string>
+    <string name="settings_accuracy_title">传感器精度</string>
+    <string name="settings_calibration_guide_title">8 字校准指引</string>
+    <string name="settings_calibration_guide_subtitle">查看校准方法并播放示意动画</string>
+    <string name="settings_about_section">关于</string>
+    <string name="settings_about_version">指南针 %1$s</string>
+    <string name="settings_about_body">纯离线运行，不联网、无广告、不收集任何数据。\n\n指南针读数受周围磁场影响，仅供参考，不可用于专业导航。</string>
+
+    <!-- 异常提示 -->
+    <string name="error_no_accelerometer_title">未检测到加速度计</string>
+    <string name="error_no_accelerometer_message">当前设备缺少加速度计，无法判断手机姿态并计算方位角。</string>
+    <string name="error_no_magnetometer_title">未检测到磁力计</string>
+    <string name="error_no_magnetometer_message">当前设备缺少磁力计，无法感知地磁场并计算方位。</string>
+    <string name="error_no_sensors_title">未检测到传感器</string>
+    <string name="error_no_sensors_message">当前设备没有可用的加速度计与磁力计，无法使用指南针。</string>
+    <string name="error_timeout_title">未收到传感器数据</string>
+    <string name="error_timeout_message">传感器已注册但在数秒内没有返回数据，请确认设备传感器正常后重试。</string>
+    <string name="error_abnormal_title">传感器数据异常</string>
+    <string name="error_abnormal_message">读数无效，请移开金属物体、磁吸保护壳或磁铁后重试。</string>
+</resources>
