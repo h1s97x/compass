@@ -17,7 +17,7 @@
 
 ## 工程与质量
 
-- [ ] **UI 层自动化测试**：当前 135 个 JVM 单测覆盖领域层（方位 / 平滑 / 旋转矢量 / 磁场干扰 / 倾角 / 主题配置 / 地理坐标格式化 / 定位状态、provider 选择与最新定位选择 / 离线 WMM2025）、传感器精度映射、响应式布局规则、界面状态派生与 ViewModel（含定位权限、自动磁偏角与重试定位），均已通过；Compose UI 与真机传感器 / 定位链路仍无仪器测试，需模拟器或真机运行。
+- [ ] **UI 层自动化测试**：当前 137 个 JVM 单测覆盖领域层（方位 / 平滑 / 旋转矢量 / 磁场干扰 / 倾角 / 主题配置 / 地理坐标格式化 / 定位状态、provider 选择与最新定位选择 / 离线 WMM2025）、传感器精度映射、响应式布局规则、界面状态派生与 ViewModel（含定位权限、自动磁偏角与重试定位），均已通过；Compose UI 与真机传感器 / 定位链路仍无仪器测试，需模拟器或真机运行。
 - [ ] **单测 / 构建 CI 流水线**：仓库已配置 `.cnb.yml`（main 推送后同步到 GitHub 同名仓库），但尚未配置自动执行单测与构建的持续集成，目前本地手动执行。
 
 ## 图标
@@ -35,8 +35,9 @@
   - 越界纬度 / 经度不再按负号误判半球标签，海拔四舍五入到 0 时规范为 `0.0米`（`GeoFormat`）；
   - 极大有限磁场强度格式化不再发生整数溢出（`MagneticFieldMath`）；
   - GPS 与回退 provider 定位按时间戳选择最新一路，时间相同优先 GPS（新增 `LocationFixSelector`，接入 `AndroidLocationSource`）。
-- [x] **新增单测**：新增 `CompassUiStateTest` 6 项，并扩充 `CompassViewModelTest`、`GeoFormatTest`、`MagneticFieldMathTest`、`LocationModelsTest`、`HeadingSmootherTest`、`TiltMathTest`、`RotationVectorMathTest`、`Wmm2025Test`、`AzimuthMathTest`、`CompassDirectionTest`、`CompassSettingsTest`；单元测试总数由 107 增至 135 项（+28）。
+- [x] **新增单测**：新增 `CompassUiStateTest` 6 项，并扩充 `CompassViewModelTest`、`GeoFormatTest`、`MagneticFieldMathTest`、`LocationModelsTest`、`HeadingSmootherTest`、`TiltMathTest`、`RotationVectorMathTest`、`Wmm2025Test`、`AzimuthMathTest`、`CompassDirectionTest`、`CompassSettingsTest`；单元测试总数由 107 增至 137 项（+30）。
 - [x] **0.0.2 发版重建**：版本号升至 0.0.2 后重新执行 `:app:testDebugUnitTest :app:assembleDebug` 成功，**135 项单测全部通过**（0 失败 / 0 跳过），产出 `app/build/outputs/apk/debug/app-debug.apk`（10,730,412 字节，2026-12-30 01:00）；`aapt2 dump badging` 核对 `versionCode=2`、`versionName=0.0.2`、`targetSdkVersion=36`。
+- [x] **越权回调防护与复测**：权限撤销或缺失后忽略迟到的定位回调与失败回调，避免重新写回坐标或覆盖空闲状态；新增 2 项 ViewModel 单测，总数 137 项，重新执行 `:app:testDebugUnitTest :app:assembleDebug` 全绿，产出 APK 10,903,891 字节（2026-12-30 01:12）。
 - [ ] **未在真机 / 模拟器运行**：本轮为纯代码改动、未开模拟器；界面、权限与真实定位 / 传感器链路待按下方验收步骤上机核对。
 
 ### 本轮（2026-12-29 夜，离线 WMM2025 + 经纬度海拔 + 深色玻璃界面改版，仅 JVM 单测与构建）
