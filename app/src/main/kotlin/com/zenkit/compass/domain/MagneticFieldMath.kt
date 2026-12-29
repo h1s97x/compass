@@ -1,5 +1,6 @@
 package com.zenkit.compass.domain
 
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -33,7 +34,13 @@ object MagneticFieldMath {
     /** 磁场强度文本，如 "44.7 µT"；无有效读数时为 "—"。 */
     fun formatMicroTesla(magnitudeMicroTesla: Float?): String {
         if (magnitudeMicroTesla == null || !magnitudeMicroTesla.isFinite() || magnitudeMicroTesla < 0f) return "—"
+        if (magnitudeMicroTesla > MAX_TENTHS_FORMATTABLE) {
+            // 超大数值（异常传感器或注入数据）改用浮点格式化，避免乘 10 后转 Int 溢出。
+            return String.format(Locale.US, "%.1f µT", magnitudeMicroTesla)
+        }
         val tenths = (magnitudeMicroTesla * 10f).roundToInt()
         return "${tenths / 10}.${tenths % 10} µT"
     }
+
+    private const val MAX_TENTHS_FORMATTABLE = Int.MAX_VALUE / 10f
 }

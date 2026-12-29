@@ -48,6 +48,27 @@ class GeoFormatTest {
         assertEquals("西经", GeoFormat.longitudeLabel(-122.33))
         assertEquals("北纬", GeoFormat.latitudeLabel(null))
         assertEquals("东经", GeoFormat.longitudeLabel(null))
+        // 边界与无效值：标签与占位符 "--" 保持一致，不按负号误判半球。
+        assertEquals("北纬", GeoFormat.latitudeLabel(90.0))
+        assertEquals("南纬", GeoFormat.latitudeLabel(-90.0))
+        assertEquals("北纬", GeoFormat.latitudeLabel(-0.0))
+        assertEquals("东经", GeoFormat.longitudeLabel(180.0))
+        assertEquals("西经", GeoFormat.longitudeLabel(-180.0))
+        assertEquals("北纬", GeoFormat.latitudeLabel(-91.0))
+        assertEquals("东经", GeoFormat.longitudeLabel(-181.0))
+        assertEquals("东经", GeoFormat.longitudeLabel(181.0))
+        assertEquals("北纬", GeoFormat.latitudeLabel(Double.NaN))
+        assertEquals("东经", GeoFormat.longitudeLabel(Double.NEGATIVE_INFINITY))
+    }
+
+    @Test
+    fun coordinateBoundariesAndNegativeZeroAreHandled() {
+        assertEquals("90°0'0\"", GeoFormat.formatLatitude(90.0))
+        assertEquals("90°0'0\"", GeoFormat.formatLatitude(-90.0))
+        assertEquals("180°0'0\"", GeoFormat.formatLongitude(180.0))
+        assertEquals("180°0'0\"", GeoFormat.formatLongitude(-180.0))
+        assertEquals("0°0'0\"", GeoFormat.formatDms(-0.0))
+        assertEquals("--", GeoFormat.formatDms(Double.POSITIVE_INFINITY))
     }
 
     @Test
@@ -56,6 +77,10 @@ class GeoFormatTest {
         assertEquals("25.8米", GeoFormat.formatAltitude(25.8))
         assertEquals("-12.3米", GeoFormat.formatAltitude(-12.34))
         assertEquals("0.0米", GeoFormat.formatAltitude(0.0))
+        assertEquals("0.0米", GeoFormat.formatAltitude(-0.0))
+        // 四舍五入到 0.0 时不显示 "-0.0米"。
+        assertEquals("0.0米", GeoFormat.formatAltitude(-0.04))
+        assertEquals("-0.1米", GeoFormat.formatAltitude(-0.06))
         assertEquals("--", GeoFormat.formatAltitude(null))
         assertEquals("--", GeoFormat.formatAltitude(Double.NaN))
         assertEquals("--", GeoFormat.formatAltitude(Double.NEGATIVE_INFINITY))
@@ -65,7 +90,9 @@ class GeoFormatTest {
     fun geoPointValidatesRangesAndAltitude() {
         assertTrue(GeoPoint(37.47, 122.13, 25.8).isValid)
         assertTrue(GeoPoint(37.47, 122.13).isValid)
+        assertTrue(GeoPoint(90.0, -180.0, 0.0).isValid)
         assertTrue(GeoPoint(37.47, 122.13, 25.8).hasAltitude)
+        assertFalse(GeoPoint(37.47, 122.13, Double.NaN).hasAltitude)
         assertFalse(GeoPoint(37.47, 122.13, Double.NaN).isValid)
         assertFalse(GeoPoint(91.0, 122.13).isValid)
         assertFalse(GeoPoint(37.47, -181.0).isValid)

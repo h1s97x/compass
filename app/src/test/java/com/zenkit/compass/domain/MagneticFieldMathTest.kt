@@ -51,11 +51,21 @@ class MagneticFieldMathTest {
     fun formattingUsesDotDecimalAndPlaceholder() {
         assertEquals("44.7 µT", MagneticFieldMath.formatMicroTesla(44.7f))
         assertEquals("0.0 µT", MagneticFieldMath.formatMicroTesla(0f))
+        assertEquals("0.0 µT", MagneticFieldMath.formatMicroTesla(-0.0f))
         assertEquals("12.0 µT", MagneticFieldMath.formatMicroTesla(12.04f))
         assertEquals("12.1 µT", MagneticFieldMath.formatMicroTesla(12.05f))
         assertEquals("—", MagneticFieldMath.formatMicroTesla(null))
         assertEquals("—", MagneticFieldMath.formatMicroTesla(Float.NaN))
+        assertEquals("—", MagneticFieldMath.formatMicroTesla(Float.POSITIVE_INFINITY))
         assertEquals("—", MagneticFieldMath.formatMicroTesla(-1f))
+    }
+
+    @Test
+    fun formattingDoesNotOverflowForExtremeFiniteValues() {
+        assertEquals("1000000000.0 µT", MagneticFieldMath.formatMicroTesla(1e9f))
+        val maxText = MagneticFieldMath.formatMicroTesla(Float.MAX_VALUE)
+        assertTrue(maxText.endsWith(" µT"), "maxText=$maxText")
+        assertFalse(maxText.startsWith("-"), "maxText=$maxText")
     }
 
     @Test
@@ -124,5 +134,43 @@ class MagneticFieldMathTest {
         val detector = MagneticDisturbanceDetector(minMicroTesla = 10f, maxMicroTesla = 30f, enterStreak = 1, exitStreak = 1)
         assertTrue(detector.update(40f))
         assertFalse(detector.update(20f))
+    }
+
+    @Test
+    fun detectorRejectsInvalidConfiguration() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(minMicroTesla = 80f, maxMicroTesla = 20f)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(minMicroTesla = 40f, maxMicroTesla = 40f)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(minMicroTesla = Float.NaN)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(maxMicroTesla = Float.POSITIVE_INFINITY)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(enterStreak = 0)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            MagneticDisturbanceDetector(exitStreak = 0)
+        }
+    }
+
+    @Test
+    fun detectorBoundariesAreInclusiveAndResetDuringDisturbanceNeedsExitStreak() {
+        val detector = MagneticDisturbanceDetector(enterStreak = 2, exitStreak = 2)
+        assertFalse(detector.update(20f))
+        assertFalse(detector.update(80f))
+        assertFalse(detector.update(19.99f))
+        assertTrue(detector.update(80.01f))
+        assertTrue(detector.disturbed)
+
+        assertTrue(detector.update(45f))
+        detector.reset()
+        assertFalse(detector.disturbed)
+        assertFalse(detector.update(45f), "重置后解除计数清零，不应立刻误判")
+        assertFalse(detector.update(45f))
     }
 }

@@ -48,15 +48,16 @@ object GeoFormat {
 
     /** 纬度标签：北纬 / 南纬；无有效坐标时按截图默认显示北纬。 */
     fun latitudeLabel(latitude: Double?): String =
-        if (latitude != null && latitude.isFinite() && latitude < 0) "南纬" else "北纬"
+        if (latitude != null && latitude.isFinite() && latitude in -90.0..90.0 && latitude < 0) "南纬" else "北纬"
 
     /** 经度标签：东经 / 西经；无有效坐标时按截图默认显示东经。 */
     fun longitudeLabel(longitude: Double?): String =
-        if (longitude != null && longitude.isFinite() && longitude < 0) "西经" else "东经"
+        if (longitude != null && longitude.isFinite() && longitude in -180.0..180.0 && longitude < 0) "西经" else "东经"
 
-    /** 海拔文本：保留 1 位小数并带「米」，缺失或非有限值显示 "--"。 */
+    /** 海拔文本：保留 1 位小数并带「米」，缺失或非有限值显示 "--"；四舍五入到 0 时不带负号。 */
     fun formatAltitude(altitudeMeters: Double?): String {
         if (altitudeMeters == null || !altitudeMeters.isFinite()) return PLACEHOLDER
-        return String.format(Locale.US, "%.1f米", altitudeMeters)
+        val formatted = String.format(Locale.US, "%.1f", altitudeMeters)
+        return (if (formatted == "-0.0") "0.0" else formatted) + "米"
     }
 }
