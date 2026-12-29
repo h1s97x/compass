@@ -117,8 +117,10 @@ fun PrimaryActionButton(
         AnimatedContent(
             targetState = text,
             transitionSpec = {
-                (fadeIn(tween(CompassMotion.FAST_MS)) +
-                    scaleIn(tween(CompassMotion.FAST_MS), initialScale = 0.9f)) togetherWith
+                (
+                    fadeIn(tween(CompassMotion.FAST_MS)) +
+                        scaleIn(tween(CompassMotion.FAST_MS), initialScale = 0.9f)
+                    ) togetherWith
                     fadeOut(tween(90))
             },
             label = "primary-action-text",
@@ -182,8 +184,10 @@ fun PillButton(
         AnimatedContent(
             targetState = text,
             transitionSpec = {
-                (fadeIn(tween(CompassMotion.FAST_MS)) +
-                    scaleIn(tween(CompassMotion.FAST_MS), initialScale = 0.9f)) togetherWith
+                (
+                    fadeIn(tween(CompassMotion.FAST_MS)) +
+                        scaleIn(tween(CompassMotion.FAST_MS), initialScale = 0.9f)
+                    ) togetherWith
                     fadeOut(tween(90))
             },
             label = "pill-text",

@@ -11,7 +11,8 @@ enum class CompassDirection(val label: String, val isCardinal: Boolean) {
     SOUTH("南", true),
     SOUTHWEST("西南", false),
     WEST("西", true),
-    NORTHWEST("西北", false);
+    NORTHWEST("西北", false),
+    ;
 
     companion object {
         private const val SECTOR_DEGREES = 45f

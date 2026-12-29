@@ -4,14 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener as PlatformLocationListener
 import android.location.LocationManager
-import android.os.Bundle
 import android.os.Looper
 import com.zenkit.compass.domain.GeoPoint
 import com.zenkit.compass.domain.LocationFix
 import com.zenkit.compass.domain.LocationFixSelector
 import com.zenkit.compass.domain.LocationProviderSelector
+import android.location.LocationListener as PlatformLocationListener
 
 /**
  * 基于系统 LocationManager 的本机定位实现：

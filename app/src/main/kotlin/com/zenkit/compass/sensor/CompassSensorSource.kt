@@ -6,7 +6,8 @@ enum class SensorAvailability {
     READY,
     NO_ACCELEROMETER,
     NO_MAGNETOMETER,
-    NO_SENSORS;
+    NO_SENSORS,
+    ;
 
     val isError: Boolean
         get() = this == NO_ACCELEROMETER || this == NO_MAGNETOMETER || this == NO_SENSORS
@@ -18,7 +19,8 @@ enum class AccuracyLevel(val label: String) {
     UNRELIABLE("不可靠"),
     LOW("低"),
     MEDIUM("中"),
-    HIGH("高");
+    HIGH("高"),
+    ;
 
     /** 需要提示用户做「8」字校准的精度等级。 */
     val needsCalibration: Boolean

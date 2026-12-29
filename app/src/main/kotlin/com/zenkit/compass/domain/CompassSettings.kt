@@ -4,7 +4,8 @@ package com.zenkit.compass.domain
 enum class ThemeMode(val label: String) {
     SYSTEM("跟随系统"),
     LIGHT("浅色"),
-    DARK("深色");
+    DARK("深色"),
+    ;
 
     companion object {
         fun fromName(name: String?): ThemeMode = entries.firstOrNull { it.name == name } ?: SYSTEM

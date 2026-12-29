@@ -11,7 +11,8 @@ enum class LocationPermissionStatus {
     GRANTED_FINE,
     GRANTED_COARSE,
     NOT_GRANTED,
-    PERMANENTLY_DENIED;
+    PERMANENTLY_DENIED,
+    ;
 
     val canLocate: Boolean
         get() = this == GRANTED_FINE || this == GRANTED_COARSE
