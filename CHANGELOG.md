@@ -2,6 +2,14 @@
 
 本文件格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [Unreleased]
+
+### 新增
+
+- 航向解算优先接入系统旋转矢量（`TYPE_ROTATION_VECTOR`）融合：平放取顶部投影、竖持自动切换到背面投影，兼容 3 元素向量；设备不支持或读数无效时自动回退加速度计 + 磁力计叉积法，设置状态新增 `headingSource` 记录来源。
+- 新增地磁场强度监测与磁干扰检测：按磁场模长（µT）对照 20–80 µT 正常范围，连续 8 次异常判定受干扰、连续 4 次正常解除；新增 `fieldStrengthMicroTesla` 与 `magneticDisturbed` 状态字段（界面告警卡片与设置项展示尚未接入）。
+- 新增旋转矢量、磁场与干扰检测、ViewModel 相关 JVM 单测 25 项（总计 72 项）。说明：本次提交时外部执行 Gradle stop 导致测试与构建中断，单测与 `assembleDebug` 尚未验证通过。
+
 ## [0.0.1] - 2026-12-29
 
 ### 变更
