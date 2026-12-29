@@ -17,7 +17,7 @@
 
 ## 工程与质量
 
-- [ ] **UI 层自动化测试**：当前 107 个 JVM 单测覆盖领域层（方位 / 平滑 / 旋转矢量 / 磁场干扰 / 倾角 / 主题配置 / 地理坐标格式化 / 定位状态与 provider 选择 / 离线 WMM2025）、传感器精度映射、响应式布局规则与 ViewModel（含定位权限、自动磁偏角与重试定位），均已通过；Compose UI 与真机传感器 / 定位链路仍无仪器测试，需模拟器或真机运行。
+- [ ] **UI 层自动化测试**：当前 135 个 JVM 单测覆盖领域层（方位 / 平滑 / 旋转矢量 / 磁场干扰 / 倾角 / 主题配置 / 地理坐标格式化 / 定位状态、provider 选择与最新定位选择 / 离线 WMM2025）、传感器精度映射、响应式布局规则、界面状态派生与 ViewModel（含定位权限、自动磁偏角与重试定位），均已通过；Compose UI 与真机传感器 / 定位链路仍无仪器测试，需模拟器或真机运行。
 - [ ] **单测 / 构建 CI 流水线**：仓库已配置 `.cnb.yml`（main 推送后同步到 GitHub 同名仓库），但尚未配置自动执行单测与构建的持续集成，目前本地手动执行。
 
 ## 图标
@@ -26,12 +26,37 @@
 
 ## 验证记录
 
+### 本轮（2026-12-30 凌晨，健壮性自查 + 单测覆盖体检，仅 JVM 单测与构建）
+
+- [x] **单测与构建**：`./gradlew :app:testDebugUnitTest :app:assembleDebug -PzenkitCommonPath=F:/code/h1s97x/zenkit-common --offline` 成功，**135 项单测全部通过**（0 失败 / 0 跳过），产出 `app/build/outputs/apk/debug/app-debug.apk`（11,192,808 字节，2026-12-30 00:33）。
+- [x] **健壮性修复**：
+  - 旋转矢量持续无效时退出融合模式，回退加速度计 + 磁力计叉积法，不再一直停留在无效读数状态（`CompassViewModel`）；
+  - 重试定位失败且已有缓存坐标时保留上次有效坐标并恢复「已获取」，不再卡在「定位中」（`CompassViewModel`）；
+  - 越界纬度 / 经度不再按负号误判半球标签，海拔四舍五入到 0 时规范为 `0.0米`（`GeoFormat`）；
+  - 极大有限磁场强度格式化不再发生整数溢出（`MagneticFieldMath`）；
+  - GPS 与回退 provider 定位按时间戳选择最新一路，时间相同优先 GPS（新增 `LocationFixSelector`，接入 `AndroidLocationSource`）。
+- [x] **新增单测**：新增 `CompassUiStateTest` 6 项，并扩充 `CompassViewModelTest`、`GeoFormatTest`、`MagneticFieldMathTest`、`LocationModelsTest`、`HeadingSmootherTest`、`TiltMathTest`、`RotationVectorMathTest`、`Wmm2025Test`、`AzimuthMathTest`、`CompassDirectionTest`、`CompassSettingsTest`；单元测试总数由 107 增至 135 项（+28）。
+- [ ] **未在真机 / 模拟器运行**：本轮为纯代码改动、未开模拟器；界面、权限与真实定位 / 传感器链路待按下方验收步骤上机核对。
+
 ### 本轮（2026-12-29 夜，离线 WMM2025 + 经纬度海拔 + 深色玻璃界面改版，仅 JVM 单测与构建）
 
 - [x] **单测与构建**：`./gradlew :app:testDebugUnitTest :app:assembleDebug -PzenkitCommonPath=F:/code/h1s97x/zenkit-common --offline` 成功，**107 项单测全部通过**（0 失败 / 0 跳过），产出 `app/build/outputs/apk/debug/app-debug.apk`（11,192,808 字节，2026-12-29 23:29）。
 - [x] **新增单测覆盖**：地理坐标 DMS / 海拔 / 半球标签与 `GeoPoint` 校验（`GeoFormatTest` 7 项）、定位权限状态解析 / provider 选择与回退（`LocationModelsTest` 6 项）、离线 WMM2025 参考点 / 时变 / 南北半球 / 海拔 / 过期返回 null / 小数年（`Wmm2025Test` 7 项）、ViewModel 定位生命周期 / 权限同步 / 自动磁偏角 / 重试定位（`CompassViewModelTest` 扩展）、主题与无符号角度格式化单测更新。
 - [x] **离线约束核对**：`AndroidManifest.xml` 未声明 `INTERNET` 权限，仅新增 `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` 与 `android.hardware.location.gps`（`required=false`）；未引入第三方 SDK 或依赖。
 - [ ] **未在真机 / 模拟器运行**：本轮规则为纯代码改动、不开模拟器，界面与定位链路均未上机（见下方「尚未覆盖」）。
+
+## 真机 / 模拟器验收步骤（待执行）
+
+> 以下为 0.0.2 尚未上机项目的简明验收清单，按顺序执行即可覆盖当前所有真机 / 模拟器待验项。
+
+1. **安装与冷启动**：`adb install -r app/build/outputs/apk/debug/app-debug.apk`；启动应用确认无崩溃，主界面显示表盘，经纬度与海拔三行在未授权时为 `--` 且有「开启定位权限」入口。
+2. **定位权限全流程**：点「开启定位权限」首次授权选「仅使用大致位置」，确认经纬度可显示、海拔为 `--`；到系统设置改为精确位置并返回应用，确认权限状态与坐标自动刷新；再撤销权限，依次验证拒绝一次、永久拒绝（提供跳系统设置入口）与从设置返回后的恢复。
+3. **真实定位与离线磁偏角**：到室外或窗边等待 GPS 定位，核对经纬度 DMS、海拔与「传感器诊断」中的自动磁偏角符号 / 数值，与系统指南针或已知地标对照；关闭网络确认坐标、海拔和磁偏角仍可用（应用无 `INTERNET` 权限）。
+4. **旋转矢量与回退**：平放、竖持、前后倾斜并旋转设备，确认航向随姿态平滑变化且无明显跳变；在支持旋转矢量的设备上制造或注入持续无效读数，确认达到阈值后自动回退加速度计 + 磁力计仍显示航向，恢复有效读数后重试正常。
+5. **定位失败重试**：先获得一次有效定位，再进入飞行模式或无信号环境触发「重试定位」失败，确认保留上次有效坐标并回到「已获取」而非停在「定位中」；恢复信号后重试成功。
+6. **界面与交互**：核对深色玻璃表盘刻度 / 指针 / 顶部度数、底部胶囊 Tab 切到「水平仪」、水平与垂直读数及气泡偏移、精简设置各分区、8 字校准弹窗与传感器诊断弹层；切换浅色 / 深色 / 跟随系统主题并确认状态栏图标明暗同步。
+7. **横竖屏与适配**：旋转横屏及平板 / 折叠屏（可用宽度 ≥ 600dp）确认左右双栏不溢出；小屏 360dp 宽与系统字体放大下检查读数、卡片、弹层滚动与截断。
+8. **生命周期与无障碍**：退到后台确认定位与传感器监听停止，回到前台恢复；旋转屏幕 / 分屏 / 进程被杀后恢复，确认主题、权限状态与缓存坐标符合预期；开启 TalkBack 抽查主要读数、按钮与设置项朗读。
 
 ### 已实测（2026-12-29，0.2.0 升级构建，模拟器 CnbPocket_API36 / emulator-5554，API 36，1080x2400，420dpi）
 
