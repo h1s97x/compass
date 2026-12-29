@@ -3,11 +3,14 @@ package com.zenkit.compass.ui
 import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.HeadingSmoother
+import com.zenkit.compass.domain.HeadingSource
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
 import com.zenkit.compass.sensor.SensorAvailability
 import com.zenkit.compass.simulatedReadings
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,6 +54,16 @@ class CompassViewModelTest {
         ) {
             listener?.onSensorData(accel, mag, accuracy)
         }
+
+        fun emitRotationVector(values: FloatArray) {
+            listener?.onRotationVector(values)
+        }
+    }
+
+    /** 平放设备绕 Z 轴旋转的四元数；传入 -heading 即朝向该磁方位。 */
+    private fun quaternionAboutZ(degrees: Float): FloatArray {
+        val half = Math.toRadians(degrees.toDouble()) / 2.0
+        return floatArrayOf(0f, 0f, sin(half).toFloat(), cos(half).toFloat())
     }
 
     private class FakeSettingsStore(var settings: CompassSettings = CompassSettings()) : SettingsStore {
@@ -299,5 +312,52 @@ class CompassViewModelTest {
         viewModel.retrySensors()
         assertEquals(0, source.retryCount)
         assertEquals(SensorAvailability.CHECKING, viewModel.uiState.value.availability)
+    }
+
+    @Test
+    fun rotationVectorDrivesHeadingAndAccelMagOnlySyncsAccuracy() {
+        viewModel.onResume()
+        source.emitAzimuth(0f)
+        assertEquals(HeadingSource.ACCELEROMETER_MAGNETOMETER, viewModel.uiState.value.headingSource)
+        assertEquals(0, viewModel.uiState.value.headingDegrees)
+
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        assertEquals(90, viewModel.uiState.value.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, viewModel.uiState.value.headingSource)
+        assertTrue(viewModel.uiState.value.hasReading)
+
+        // 激活融合航向后，叉积法读数不再覆盖航向，只同步精度。
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.MEDIUM)
+        val state = viewModel.uiState.value
+        assertEquals(90, state.headingDegrees)
+        assertEquals(AccuracyLevel.MEDIUM, state.accuracy)
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+    }
+
+    @Test
+    fun invalidRotationVectorFlagsAbnormalAndValidOneRecovers() {
+        viewModel.onResume()
+        val invalid = floatArrayOf(Float.NaN, 0f, 0f, 1f)
+        repeat(CompassViewModel.INVALID_STREAK_LIMIT - 1) { source.emitRotationVector(invalid) }
+        assertFalse(viewModel.uiState.value.dataAbnormal)
+
+        source.emitRotationVector(invalid)
+        assertTrue(viewModel.uiState.value.dataAbnormal)
+
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        val state = viewModel.uiState.value
+        assertFalse(state.dataAbnormal)
+        assertEquals(90, state.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+    }
+
+    @Test
+    fun retryResetsHeadingSourceToAccelMag() {
+        viewModel.onResume()
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        assertEquals(HeadingSource.ROTATION_VECTOR, viewModel.uiState.value.headingSource)
+
+        viewModel.retrySensors()
+        assertEquals(HeadingSource.ACCELEROMETER_MAGNETOMETER, viewModel.uiState.value.headingSource)
     }
 }

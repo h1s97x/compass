@@ -8,6 +8,8 @@ import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.HeadingSmoother
+import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.RotationVectorMath
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
@@ -32,6 +34,7 @@ class CompassViewModel(
 
     private var invalidStreak = 0
     private var resumed = false
+    private var rotationVectorActive = false
 
     init {
         sensorSource.listener = this
@@ -43,6 +46,7 @@ class CompassViewModel(
         resumed = true
         smoother.reset()
         invalidStreak = 0
+        rotationVectorActive = false
         _uiState.update { it.copy(timedOut = false, dataAbnormal = false) }
         sensorSource.start()
     }
@@ -58,6 +62,7 @@ class CompassViewModel(
     fun retrySensors() {
         smoother.reset()
         invalidStreak = 0
+        rotationVectorActive = false
         _uiState.update {
             it.copy(
                 availability = SensorAvailability.CHECKING,
@@ -66,6 +71,7 @@ class CompassViewModel(
                 dataAbnormal = false,
                 unwrappedMagneticHeading = 0f,
                 accuracy = AccuracyLevel.UNKNOWN,
+                headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
             )
         }
         if (resumed) {
@@ -90,6 +96,11 @@ class CompassViewModel(
         magnetometer: FloatArray,
         accuracy: AccuracyLevel,
     ) {
+        if (rotationVectorActive) {
+            // 航向由旋转矢量驱动，这里只同步磁力计精度，避免叉积法覆盖融合结果。
+            _uiState.update { state -> state.copy(accuracy = accuracy) }
+            return
+        }
         val azimuth = AzimuthMath.computeAzimuth(accelerometer, magnetometer)
         if (azimuth == null) {
             invalidStreak += 1
@@ -111,6 +122,33 @@ class CompassViewModel(
                 dataAbnormal = false,
                 unwrappedMagneticHeading = smoothed,
                 accuracy = accuracy,
+                headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
+            )
+        }
+    }
+
+    override fun onRotationVector(rotationVector: FloatArray) {
+        val azimuth = RotationVectorMath.azimuthDegrees(rotationVector)
+        if (azimuth == null) {
+            invalidStreak += 1
+            _uiState.update { state ->
+                state.copy(
+                    dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
+                )
+            }
+            return
+        }
+        rotationVectorActive = true
+        invalidStreak = 0
+        val smoothed = smoother.update(azimuth)
+        _uiState.update { state ->
+            state.copy(
+                availability = SensorAvailability.READY,
+                hasReading = true,
+                timedOut = false,
+                dataAbnormal = false,
+                unwrappedMagneticHeading = smoothed,
+                headingSource = HeadingSource.ROTATION_VECTOR,
             )
         }
     }

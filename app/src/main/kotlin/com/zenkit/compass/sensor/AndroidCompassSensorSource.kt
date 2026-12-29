@@ -9,17 +9,20 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * 基于系统 SensorManager 的加速度计 + 磁力计数据源。
+ * 基于系统 SensorManager 的加速度计 + 磁力计数据源，并在设备支持时附加旋转矢量。
  *
  * - 两个传感器任一缺失都会立即上报对应的不可用状态，界面给出中文提示。
  * - 同时缓存两路最新读数，凑齐一对后回调，避免只凭磁力计在倾斜时算出错误航向。
- * - 启动后 [DATA_TIMEOUT_MILLIS] 内没有凑齐一对读数时回调超时，用于无响应异常提示。
+ * - 旋转矢量（`TYPE_ROTATION_VECTOR`）为可选增强：存在则注册并逐次回调，
+ *   缺失或注册失败不影响加速度计 + 磁力计主链路。
+ * - 启动后 [DATA_TIMEOUT_MILLIS] 内没有收到任何有效读数时回调超时，用于无响应异常提示。
  */
 class AndroidCompassSensorSource(context: Context) : CompassSensorSource, SensorEventListener {
     private val sensorManager =
         context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val accelerometer: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnetometer: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val rotationVector: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     private val handler = Handler(Looper.getMainLooper())
 
     override var listener: CompassSensorSource.Listener? = null
@@ -72,6 +75,9 @@ class AndroidCompassSensorSource(context: Context) : CompassSensorSource, Sensor
             return
         }
 
+        // 旋转矢量为可选传感器，注册失败静默忽略，ViewModel 会自动停留在叉积法。
+        rotationVector?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+
         handler.removeCallbacks(timeoutRunnable)
         handler.postDelayed(timeoutRunnable, DATA_TIMEOUT_MILLIS)
     }
@@ -92,6 +98,13 @@ class AndroidCompassSensorSource(context: Context) : CompassSensorSource, Sensor
     override fun onSensorChanged(event: SensorEvent?) {
         if (!running || event == null) return
         when (event.sensor.type) {
+            Sensor.TYPE_ROTATION_VECTOR -> {
+                if (event.values.size < 3) return
+                val count = if (event.values.size >= 4) 4 else 3
+                emittedAny = true
+                listener?.onRotationVector(event.values.copyOf(count))
+                return
+            }
             Sensor.TYPE_ACCELEROMETER -> latestAccelerometer = event.values.copyOf(3)
             Sensor.TYPE_MAGNETIC_FIELD -> latestMagnetometer = event.values.copyOf(3)
             else -> return

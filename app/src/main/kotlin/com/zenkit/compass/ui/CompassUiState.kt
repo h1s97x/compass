@@ -3,6 +3,7 @@ package com.zenkit.compass.ui
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassDirection
 import com.zenkit.compass.domain.CompassSettings
+import com.zenkit.compass.domain.HeadingSource
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.SensorAvailability
 
@@ -15,6 +16,8 @@ data class CompassUiState(
     /** 磁北原始航向经平滑后的连续角度（可能超出 0–360，用于表盘平滑旋转）。 */
     val unwrappedMagneticHeading: Float = 0f,
     val accuracy: AccuracyLevel = AccuracyLevel.UNKNOWN,
+    /** 当前航向解算来源：系统旋转矢量融合优先，缺失时回退加速度计 + 磁力计。 */
+    val headingSource: HeadingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
     val settings: CompassSettings = CompassSettings(),
 ) {
     /** 显示航向的连续角度 = 平滑后的磁北航向 + 真北修正偏移。 */

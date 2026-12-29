@@ -51,6 +51,9 @@ interface CompassSensorSource {
         /** [accelerometer] 与 [magnetometer] 均为长度 3 的副本数组（x, y, z）。 */
         fun onSensorData(accelerometer: FloatArray, magnetometer: FloatArray, accuracy: AccuracyLevel)
 
+        /** 系统旋转矢量读数（x, y, z[, w]）；设备没有该传感器时不会触发。 */
+        fun onRotationVector(rotationVector: FloatArray)
+
         /** 已注册传感器但在超时时间内没有收到任何有效数据组合。 */
         fun onDataTimeout()
     }
