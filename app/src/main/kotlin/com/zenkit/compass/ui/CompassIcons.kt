@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.zenkit.compass.ui.theme.CompassGlass
 
 /** 自绘线性图标集合：不引入 material-icons-extended，保持与 ZenKit 其它应用一致的轻量描边。 */
 
@@ -38,43 +39,97 @@ fun ChevronRightIcon(
     }
 }
 
-/** 小号罗盘指针徽标：用于加载 / 空状态主视觉中心，也可随父容器旋转。 */
+/** 设置齿轮线框图标：外圈 + 八齿 + 中心孔，用于右上角圆形按钮。 */
 @Composable
-fun CompassGlyphIcon(
+fun SettingsGearIcon(
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    neutral: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
+    tint: Color = CompassGlass.GearIcon,
 ) {
     Canvas(modifier = modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val r = size.minDimension / 2f
-        val half = r * 0.26f
-
-        // 外圈细环
+        val stroke = 1.7.dp.toPx()
         drawCircle(
-            color = accent.copy(alpha = 0.55f),
-            radius = r * 0.92f,
+            color = tint,
+            radius = r * 0.42f,
             center = Offset(cx, cy),
-            style = Stroke(width = 2.dp.toPx()),
+            style = Stroke(width = stroke),
         )
+        drawCircle(
+            color = tint,
+            radius = r * 0.14f,
+            center = Offset(cx, cy),
+            style = Stroke(width = stroke),
+        )
+        for (index in 0 until 8) {
+            val angle = Math.toRadians(index * 45.0)
+            val dirX = kotlin.math.cos(angle).toFloat()
+            val dirY = kotlin.math.sin(angle).toFloat()
+            drawLine(
+                color = tint,
+                start = Offset(cx + dirX * r * 0.50f, cy + dirY * r * 0.50f),
+                end = Offset(cx + dirX * r * 0.78f, cy + dirY * r * 0.78f),
+                strokeWidth = stroke * 1.15f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
 
-        // 指针：北半强调色、南半中性色
-        val north = Path().apply {
-            moveTo(cx, cy - r * 0.72f)
-            lineTo(cx + half, cy)
-            lineTo(cx - half, cy)
+/** 底部 Tab「指南针」图标：圆环 + 菱形指针。 */
+@Composable
+fun CompassTabIcon(
+    modifier: Modifier = Modifier,
+    tint: Color,
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension / 2f
+        val stroke = 1.6.dp.toPx()
+        drawCircle(
+            color = tint,
+            radius = r * 0.78f,
+            center = Offset(cx, cy),
+            style = Stroke(width = stroke),
+        )
+        val needle = Path().apply {
+            moveTo(cx, cy - r * 0.52f)
+            lineTo(cx + r * 0.26f, cy)
+            lineTo(cx, cy + r * 0.52f)
+            lineTo(cx - r * 0.26f, cy)
             close()
         }
-        val south = Path().apply {
-            moveTo(cx, cy + r * 0.72f)
-            lineTo(cx + half, cy)
-            lineTo(cx - half, cy)
-            close()
-        }
-        drawPath(path = south, color = neutral)
-        drawPath(path = north, color = accent)
-        drawCircle(color = accent, radius = r * 0.16f, center = Offset(cx, cy))
+        drawPath(path = needle, color = tint)
+    }
+}
+
+/** 底部 Tab「水平仪」图标：圆环 + 水平线 + 居中气泡。 */
+@Composable
+fun LevelTabIcon(
+    modifier: Modifier = Modifier,
+    tint: Color,
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension / 2f
+        val stroke = 1.6.dp.toPx()
+        drawCircle(
+            color = tint,
+            radius = r * 0.78f,
+            center = Offset(cx, cy),
+            style = Stroke(width = stroke),
+        )
+        drawLine(
+            color = tint,
+            start = Offset(cx - r * 0.48f, cy),
+            end = Offset(cx + r * 0.48f, cy),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(color = tint, radius = r * 0.17f, center = Offset(cx, cy))
     }
 }
 
@@ -99,42 +154,6 @@ fun SensorOffIcon(
             end = Offset(size.width * 0.70f, size.height * 0.70f),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
-        )
-    }
-}
-
-/** 警告三角形图标：用于磁干扰等环境异常提示。 */
-@Composable
-fun WarningIcon(
-    modifier: Modifier = Modifier,
-    tint: Color,
-) {
-    Canvas(modifier = modifier) {
-        val stroke = 2.dp.toPx()
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.50f, h * 0.14f)
-            lineTo(w * 0.92f, h * 0.84f)
-            lineTo(w * 0.08f, h * 0.84f)
-            close()
-        }
-        drawPath(
-            path = path,
-            color = tint,
-            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.50f, h * 0.40f),
-            end = Offset(w * 0.50f, h * 0.60f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        drawCircle(
-            color = tint,
-            radius = stroke * 0.62f,
-            center = Offset(w * 0.50f, h * 0.72f),
         )
     }
 }

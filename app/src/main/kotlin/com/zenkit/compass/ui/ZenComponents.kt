@@ -1,16 +1,13 @@
 package com.zenkit.compass.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,15 +29,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -52,9 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,7 +201,7 @@ fun PillButton(
 
 /**
  * 胶囊分段控件：选中指示块以弹簧动画滑动到目标选项，文字颜色平滑过渡，
- * 每项带单选语义（[Role.RadioButton]）与选择触感。主题切换与磁北 / 真北切换共用。
+ * 每项带单选语义（[Role.RadioButton]）与选择触感（设置中的主题切换使用）。
  */
 @Composable
 fun CompassSegmentedSwitch(
@@ -310,7 +301,6 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /**
  * 设置行：标题（+ 可选副标题）、右侧值文本和 / 或尾部组件；可点击时自动显示箭头。
- * 传入 [toggleState] 时整行以开关语义（[Role.Switch]）朗读并切换，尾部开关仅作视觉指示。
  */
 @Composable
 fun SettingsRow(
@@ -319,25 +309,13 @@ fun SettingsRow(
     subtitle: String? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
-    toggleState: Boolean? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberCompassHaptics()
-    val clickModifier = when {
-        onClick == null -> Modifier
-        toggleState != null -> Modifier.toggleable(
-            value = toggleState,
-            interactionSource = interaction,
-            indication = ripple(),
-            role = Role.Switch,
-            onValueChange = {
-                haptics(CompassHaptic.CONFIRM)
-                onClick()
-            },
-        )
-        else -> Modifier.clickable(
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
             interactionSource = interaction,
             indication = ripple(),
             role = Role.Button,
@@ -346,6 +324,8 @@ fun SettingsRow(
                 onClick()
             },
         )
+    } else {
+        Modifier
     }
     Row(
         modifier = modifier
@@ -389,42 +369,6 @@ fun SettingsRow(
     }
 }
 
-/** 开关：带勾选触感与可选读屏描述；[onCheckedChange] 为 null 时仅作视觉状态展示。 */
-@Composable
-fun CompassSwitch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-) {
-    val haptics = rememberCompassHaptics()
-    val label = contentDescription
-    // 仅作视觉展示时清空语义，避免与整行开关形成重复的读屏节点。
-    val semanticsModifier = when {
-        onCheckedChange == null -> Modifier.clearAndSetSemantics { }
-        label != null -> Modifier.semantics { this.contentDescription = label }
-        else -> Modifier
-    }
-    Switch(
-        checked = checked,
-        onCheckedChange = { next ->
-            onCheckedChange?.let {
-                haptics(CompassHaptic.TICK)
-                it(next)
-            }
-        },
-        modifier = modifier.then(semanticsModifier),
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-            uncheckedBorderColor = Color.Transparent,
-        ),
-    )
-}
-
 /** 卡片内分隔线：随浅色 / 深色色板变化，左右留出与正文一致的 18dp 边距。 */
 @Composable
 fun RowDivider(modifier: Modifier = Modifier) {
@@ -435,18 +379,6 @@ fun RowDivider(modifier: Modifier = Modifier) {
             .height(1.dp)
             .background(CompassDesign.palette.divider),
     )
-}
-
-/** 展开 / 收起一组行的动画容器（磁偏角区域等），带淡入淡出。 */
-@Composable
-fun AnimatedExpand(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(tween(CompassMotion.MEDIUM_MS)) + fadeIn(tween(200, delayMillis = 40)),
-        exit = shrinkVertically(tween(200)) + fadeOut(tween(120)),
-    ) {
-        content()
-    }
 }
 
 /** 双层同心圆徽标：加载态、空态与异常提示的主视觉底座。 */

@@ -209,3 +209,27 @@ object CompassDesign {
         @ReadOnlyComposable
         get() = LocalCompassPalette.current
 }
+
+/**
+ * 深色玻璃质感表盘 / 水平仪 / 底部胶囊 Tab 的固定配色（对齐系统指南针截图），
+ * 不随浅色 / 深色主题切换，保证主视觉层次稳定。
+ */
+object CompassGlass {
+    val FaceHighlight = Color(0xFF2B303A)
+    val FaceCenter = Color(0xFF1D2129)
+    val FaceEdge = Color(0xFF0D0F13)
+    val Ring = Color(0x47FFFFFF)
+    val RingSoft = Color(0x1FFFFFFF)
+    val Halo = Color(0x14FFFFFF)
+    val TickMinor = Color(0x59FFFFFF)
+    val TickMajor = Color(0xD9FFFFFF)
+    val Label = Color(0xFFF2F3F6)
+    val Orange = Color(0xFFFF8A3D)
+    val OrangeGlow = Color(0x4DFF8A3D)
+    val TabTrack = Color(0xFF1B1E24)
+    val TabSelected = Color(0xFF3D424D)
+    val TabSelectedText = Color(0xFFFFFFFF)
+    val TabIdleText = Color(0xB3FFFFFF)
+    val GearContainer = Color(0xFF1E222A)
+    val GearIcon = Color(0xFFF2F3F6)
+}

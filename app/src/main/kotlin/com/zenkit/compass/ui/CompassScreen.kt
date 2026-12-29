@@ -1,18 +1,13 @@
 package com.zenkit.compass.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,19 +19,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,7 +45,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -54,35 +55,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.compass.R
 import com.zenkit.compass.domain.AzimuthMath
-import com.zenkit.compass.domain.MagneticFieldMath
-import com.zenkit.compass.sensor.AccuracyLevel
+import com.zenkit.compass.domain.GeoFormat
+import com.zenkit.compass.domain.LocationPermissionStatus
+import com.zenkit.compass.domain.LocationStatus
+import com.zenkit.compass.domain.TiltMath
 import com.zenkit.compass.sensor.SensorAvailability
 import com.zenkit.compass.ui.theme.CompassDesign
+import com.zenkit.compass.ui.theme.CompassGlass
 import com.zenkit.compass.ui.theme.CompassPillShape
 
-private val CompassNumberStyle = TextStyle(
-    fontSize = 64.sp,
-    fontWeight = FontWeight.Light,
-    fontFeatureSettings = "tnum",
-    letterSpacing = (-1.5).sp,
-)
-
-/** 主界面状态卡片类型：用于 AnimatedContent 在加载 / 精度 / 校准 / 异常 / 干扰之间平滑切换。 */
-private enum class StatusKind { TIMEOUT, ABNORMAL, INTERFERENCE, CALIBRATION, WAITING, ACCURACY }
+/** 底部主 Tab：指南针 / 水平仪。 */
+private enum class HomeTab(val labelRes: Int) {
+    COMPASS(R.string.tab_compass),
+    LEVEL(R.string.tab_level),
+}
 
 /**
- * 指南针主界面（单页）：渐变画布上依次为顶部标题与设置入口、中央大罗盘、
- * 实时度数与方位、磁北 / 真北快捷切换、精度 / 校准 / 异常状态卡片与水平仪卡片。
- * 宽度达到 600dp 时切换为左右双栏，窄屏自动收窄表盘。
+ * 主界面：顶部大标题（航向 / 水平角）与右上角设置齿轮，中间按底部 Tab 切换
+ * 指南针页（深色玻璃表盘 + 经纬度 / 海拔三行）或水平仪页（同心圆盘 + 橙色气泡环 + 垂直读数），
+ * 底部为深色胶囊分段 Tab。设置、8 字校准与传感器诊断分别以弹层 / 对话框承载。
  */
 @Composable
 fun CompassScreen(
     viewModel: CompassViewModel,
+    onLocationPermissionAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCalibration by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var activeTabName by rememberSaveable { mutableStateOf(HomeTab.COMPASS.name) }
+    val activeTab = HomeTab.entries.firstOrNull { it.name == activeTabName } ?: HomeTab.COMPASS
     val palette = CompassDesign.palette
 
     Box(
@@ -90,134 +94,48 @@ fun CompassScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val wide = CompassLayout.isWide(maxWidth.value)
-            Column(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            HomeHeader(
+                state = state,
+                activeTab = activeTab,
+                onOpenSettings = { showSettings = true },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             ) {
-                CompassHeader(
-                    state = state,
-                    onOpenSettings = { showSettings = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredAppear(index = 0, key = "header")
-                        .padding(horizontal = if (wide) 28.dp else 20.dp),
-                )
-                when (state.availability) {
-                    SensorAvailability.NO_ACCELEROMETER,
-                    SensorAvailability.NO_MAGNETOMETER,
-                    SensorAvailability.NO_SENSORS,
-                    -> Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Spacer(Modifier.height(24.dp))
-                        SensorErrorCard(
-                            availability = state.availability,
-                            onRetry = viewModel::retrySensors,
-                            modifier = Modifier.staggeredAppear(index = 1, key = "sensor-error"),
-                        )
-                        Spacer(Modifier.height(28.dp))
-                    }
-                    else -> BoxWithConstraints(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        if (wide) {
-                            val dialSize = CompassLayout.wideDialDp(maxWidth.value, maxHeight.value).dp
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 28.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    DialBlock(
-                                        state = state,
-                                        dialSize = dialSize,
-                                        modifier = Modifier.staggeredAppear(index = 1, key = "dial"),
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(vertical = 12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    ReadoutBlock(
-                                        state = state,
-                                        onTrueNorthChange = viewModel::setTrueNorth,
-                                        modifier = Modifier.staggeredAppear(index = 2, key = "readout"),
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    StatusArea(
-                                        state = state,
-                                        onRetry = viewModel::retrySensors,
-                                        onOpenCalibration = { showCalibration = true },
-                                        modifier = Modifier.staggeredAppear(index = 3, key = "status"),
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    LevelCard(
-                                        tilt = state.tilt,
-                                        modifier = Modifier.staggeredAppear(index = 4, key = "level"),
-                                    )
-                                }
-                            }
-                        } else {
-                            val dialSize = CompassLayout.portraitDialDp(maxWidth.value).dp
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Spacer(Modifier.height(12.dp))
-                                DialBlock(
-                                    state = state,
-                                    dialSize = dialSize,
-                                    modifier = Modifier.staggeredAppear(index = 1, key = "dial"),
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                ReadoutBlock(
-                                    state = state,
-                                    onTrueNorthChange = viewModel::setTrueNorth,
-                                    modifier = Modifier.staggeredAppear(index = 2, key = "readout"),
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                StatusArea(
-                                    state = state,
-                                    onRetry = viewModel::retrySensors,
-                                    onOpenCalibration = { showCalibration = true },
-                                    modifier = Modifier.staggeredAppear(index = 3, key = "status"),
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                LevelCard(
-                                    tilt = state.tilt,
-                                    modifier = Modifier.staggeredAppear(index = 4, key = "level"),
-                                )
-                                Spacer(Modifier.height(28.dp))
-                            }
-                        }
-                    }
+                when (activeTab) {
+                    HomeTab.COMPASS -> CompassPage(
+                        state = state,
+                        onRetrySensors = viewModel::retrySensors,
+                        onRetryLocation = viewModel::retryLocation,
+                        onLocationPermissionAction = onLocationPermissionAction,
+                        onOpenCalibration = { showCalibration = true },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    HomeTab.LEVEL -> LevelPage(
+                        state = state,
+                        onRetrySensors = viewModel::retrySensors,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
+            HomeTabBar(
+                selected = activeTab,
+                onSelect = { activeTabName = it.name },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 12.dp),
+            )
         }
     }
 
@@ -225,13 +143,22 @@ fun CompassScreen(
         CompassSettingsSheet(
             state = state,
             onDismiss = { showSettings = false },
-            onTrueNorthChange = viewModel::setTrueNorth,
-            onAdjustDeclination = viewModel::adjustDeclination,
+            onLocationPermissionAction = onLocationPermissionAction,
             onThemeModeChange = viewModel::setThemeMode,
             onOpenCalibration = {
                 showSettings = false
                 showCalibration = true
             },
+            onOpenDiagnostics = {
+                showSettings = false
+                showDiagnostics = true
+            },
+        )
+    }
+    if (showDiagnostics) {
+        CompassDiagnosticsSheet(
+            state = state,
+            onDismiss = { showDiagnostics = false },
         )
     }
     if (showCalibration) {
@@ -243,46 +170,186 @@ fun CompassScreen(
 }
 
 @Composable
-private fun CompassHeader(
+private fun HomeHeader(
     state: CompassUiState,
+    activeTab: HomeTab,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val subtitle = if (state.settings.trueNorthEnabled) {
-        stringResource(
-            R.string.compass_subtitle_true_north,
-            AzimuthMath.formatDeclination(state.settings.declinationDegrees),
-        )
-    } else {
-        stringResource(R.string.compass_subtitle_magnetic)
-    }
-    Row(
-        modifier = modifier.padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.compass_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+    val title = when (activeTab) {
+        HomeTab.COMPASS -> if (state.hasReading) {
+            stringResource(
+                R.string.compass_heading_title,
+                state.direction.label,
+                AzimuthMath.formatDegrees(state.displayHeading),
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = mutedContentColor(),
-            )
+        } else {
+            stringResource(R.string.app_name)
         }
-        Spacer(Modifier.width(12.dp))
-        PillButton(
-            text = stringResource(R.string.compass_settings),
+        HomeTab.LEVEL -> stringResource(
+            R.string.level_horizontal_format,
+            TiltMath.formatUnsigned(state.tilt?.rollDegrees),
+        )
+    }
+    Box(
+        modifier = modifier.height(64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier
+                .padding(horizontal = 58.dp),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 32.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+        )
+        GearButton(
             onClick = onOpenSettings,
+            modifier = Modifier.align(Alignment.CenterEnd),
         )
     }
 }
 
 @Composable
-private fun DialBlock(
+private fun GearButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressedScale(interaction, pressedScale = 0.92f)
+    val haptics = rememberCompassHaptics()
+    val description = stringResource(R.string.compass_settings)
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(CompassGlass.GearContainer)
+            .border(1.dp, CompassGlass.RingSoft, CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.18f)),
+                role = Role.Button,
+                onClick = {
+                    haptics(CompassHaptic.CLICK)
+                    onClick()
+                },
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        SettingsGearIcon(modifier = Modifier.size(21.dp))
+    }
+}
+
+@Composable
+private fun CompassPage(
+    state: CompassUiState,
+    onRetrySensors: () -> Unit,
+    onRetryLocation: () -> Unit,
+    onLocationPermissionAction: () -> Unit,
+    onOpenCalibration: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (state.availability) {
+        SensorAvailability.NO_ACCELEROMETER,
+        SensorAvailability.NO_MAGNETOMETER,
+        SensorAvailability.NO_SENSORS,
+        -> Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(24.dp))
+            SensorErrorCard(
+                availability = state.availability,
+                onRetry = onRetrySensors,
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+        else -> BoxWithConstraints(modifier = modifier) {
+            val wide = CompassLayout.isWide(maxWidth.value)
+            if (wide) {
+                val dialSize = CompassLayout.wideDialDp(maxWidth.value, maxHeight.value).dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompassDialBlock(state = state, dialSize = dialSize)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        CompassStatusHints(
+                            state = state,
+                            onRetrySensors = onRetrySensors,
+                            onOpenCalibration = onOpenCalibration,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        LocationPanel(
+                            state = state,
+                            onLocationPermissionAction = onLocationPermissionAction,
+                            onRetryLocation = onRetryLocation,
+                        )
+                    }
+                }
+            } else {
+                val dialSize = CompassLayout.portraitDialDp(maxWidth.value).dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(10.dp))
+                    CompassDialBlock(state = state, dialSize = dialSize)
+                    Spacer(Modifier.height(10.dp))
+                    CompassStatusHints(
+                        state = state,
+                        onRetrySensors = onRetrySensors,
+                        onOpenCalibration = onOpenCalibration,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LocationPanel(
+                        state = state,
+                        onLocationPermissionAction = onLocationPermissionAction,
+                        onRetryLocation = onRetryLocation,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompassDialBlock(
     state: CompassUiState,
     dialSize: Dp,
     modifier: Modifier = Modifier,
@@ -305,256 +372,40 @@ private fun DialBlock(
 }
 
 @Composable
-private fun ReadoutBlock(
+private fun CompassStatusHints(
     state: CompassUiState,
-    onTrueNorthChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.compass_degree_format, state.headingDegrees),
-                style = CompassNumberStyle,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.width(14.dp))
-            AnimatedContent(
-                targetState = state.direction,
-                transitionSpec = {
-                    (
-                        fadeIn(tween(CompassMotion.FAST_MS)) +
-                            scaleIn(tween(CompassMotion.MEDIUM_MS), initialScale = 0.78f)
-                        ) togetherWith (
-                        fadeOut(tween(120)) +
-                            scaleOut(tween(120), targetScale = 0.9f)
-                        )
-                },
-                contentAlignment = Alignment.Center,
-                label = "direction-pill",
-            ) { direction ->
-                Box(
-                    modifier = Modifier
-                        .clip(CompassPillShape)
-                        .background(CompassDesign.palette.accentSoft)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = direction.label,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        NorthModeSwitch(
-            trueNorthEnabled = state.settings.trueNorthEnabled,
-            onTrueNorthChange = onTrueNorthChange,
-        )
-        Spacer(Modifier.height(8.dp))
-        val modeText = if (state.settings.trueNorthEnabled) {
-            stringResource(
-                R.string.compass_mode_true_north,
-                AzimuthMath.formatDeclination(state.settings.declinationDegrees),
-            )
-        } else {
-            stringResource(R.string.compass_mode_magnetic)
-        }
-        Text(
-            text = modeText,
-            style = MaterialTheme.typography.bodySmall,
-            color = mutedContentColor(),
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** 主界面磁北 / 真北快捷切换：无需进入设置即可一键切换。 */
-@Composable
-private fun NorthModeSwitch(
-    trueNorthEnabled: Boolean,
-    onTrueNorthChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val options = listOf(
-        stringResource(R.string.compass_mode_magnetic_short),
-        stringResource(R.string.compass_mode_true_north_short),
-    )
-    CompassSegmentedSwitch(
-        options = options,
-        selectedIndex = if (trueNorthEnabled) 1 else 0,
-        onSelect = { index -> onTrueNorthChange(index == 1) },
-        modifier = modifier.width(176.dp),
-    )
-}
-
-@Composable
-private fun StatusArea(
-    state: CompassUiState,
-    onRetry: () -> Unit,
+    onRetrySensors: () -> Unit,
     onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val kind = when {
-        state.timedOut && !state.hasReading -> StatusKind.TIMEOUT
-        state.dataAbnormal -> StatusKind.ABNORMAL
-        state.magneticDisturbed -> StatusKind.INTERFERENCE
-        state.needsCalibration -> StatusKind.CALIBRATION
-        !state.hasReading -> StatusKind.WAITING
-        else -> StatusKind.ACCURACY
-    }
-    AnimatedContent(
-        targetState = kind,
-        modifier = modifier.fillMaxWidth(),
-        transitionSpec = { compassStateTransition() },
-        label = "status-card",
-    ) { target ->
-        when (target) {
-            StatusKind.TIMEOUT -> ErrorCard(
-                title = stringResource(R.string.error_timeout_title),
-                message = stringResource(R.string.error_timeout_message),
-                actionText = stringResource(R.string.action_retry),
-                onAction = onRetry,
-            )
-            StatusKind.ABNORMAL -> ErrorCard(
-                title = stringResource(R.string.error_abnormal_title),
-                message = stringResource(R.string.error_abnormal_message),
-                actionText = stringResource(R.string.action_retry),
-                onAction = onRetry,
-            )
-            StatusKind.INTERFERENCE -> MagneticDisturbanceCard(
-                fieldStrengthMicroTesla = state.fieldStrengthMicroTesla,
-            )
-            StatusKind.CALIBRATION -> CalibrationCard(
-                accuracy = state.accuracy,
-                onOpenCalibration = onOpenCalibration,
-            )
-            StatusKind.WAITING -> LoadingCard()
-            StatusKind.ACCURACY -> AccuracySummaryCard(
-                accuracy = state.accuracy,
-                onOpenCalibration = onOpenCalibration,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MagneticDisturbanceCard(fieldStrengthMicroTesla: Float?) {
-    val colors = MaterialTheme.colorScheme
-    val palette = CompassDesign.palette
-    val strengthText = MagneticFieldMath.formatMicroTesla(fieldStrengthMicroTesla)
-    CompassCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    when {
+        state.dataAbnormal -> ErrorCard(
+            title = stringResource(R.string.error_abnormal_title),
+            message = stringResource(R.string.error_abnormal_message),
+            actionText = stringResource(R.string.action_retry),
+            onAction = onRetrySensors,
+            modifier = modifier,
+        )
+        state.timedOut && !state.hasReading -> ErrorCard(
+            title = stringResource(R.string.error_timeout_title),
+            message = stringResource(R.string.error_timeout_message),
+            actionText = stringResource(R.string.action_retry),
+            onAction = onRetrySensors,
+            modifier = modifier,
+        )
+        state.needsCalibration -> Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(palette.errorSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                WarningIcon(
-                    modifier = Modifier.size(22.dp),
-                    tint = colors.error,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.interference_card_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.error,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.interference_card_message, strengthText),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = mutedContentColor(),
-                )
-            }
+            CalibrationPrompt(onClick = onOpenCalibration)
         }
-    }
-}
-
-@Composable
-private fun LoadingCard() {
-    val accent = MaterialTheme.colorScheme.primary
-    val transition = rememberInfiniteTransition(label = "loading")
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "loadingPulse",
-    )
-    val rock by transition.animateFloat(
-        initialValue = -18f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "loadingRock",
-    )
-    CompassCard {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        !state.hasReading -> Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.size(92.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val scale = 0.88f + 0.12f * pulse
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 0.05f + 0.09f * (1f - pulse)
-                        }
-                        .clip(CircleShape)
-                        .background(accent),
-                )
-                StateBadge(modifier = Modifier.size(92.dp)) {
-                    CompassGlyphIcon(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .graphicsLayer { rotationZ = rock },
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
             Text(
                 text = stringResource(R.string.compass_waiting_reading),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.compass_waiting_hint),
+                modifier = Modifier.padding(vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = mutedContentColor(),
                 textAlign = TextAlign.Center,
@@ -564,46 +415,259 @@ private fun LoadingCard() {
 }
 
 @Composable
-private fun CalibrationCard(accuracy: AccuracyLevel, onOpenCalibration: () -> Unit) {
-    val container = MaterialTheme.colorScheme.primaryContainer
-    val content = MaterialTheme.colorScheme.onPrimaryContainer
-    CompassCard(containerColor = container) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+private fun CalibrationPrompt(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressedScale(interaction, pressedScale = 0.95f)
+    val haptics = rememberCompassHaptics()
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CompassPillShape)
+            .background(palette.accentSoft)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = colors.primary.copy(alpha = 0.2f)),
+                role = Role.Button,
+                onClick = {
+                    haptics(CompassHaptic.CLICK)
+                    onClick()
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.compass_calibration_prompt),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            color = colors.primary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun LocationPanel(
+    state: CompassUiState,
+    onLocationPermissionAction: () -> Unit,
+    onRetryLocation: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val location = state.location
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LocationRow(
+            label = GeoFormat.latitudeLabel(location?.latitude),
+            value = GeoFormat.formatLatitude(location?.latitude),
+        )
+        LocationDivider()
+        LocationRow(
+            label = GeoFormat.longitudeLabel(location?.longitude),
+            value = GeoFormat.formatLongitude(location?.longitude),
+        )
+        LocationDivider()
+        LocationRow(
+            label = stringResource(R.string.location_altitude_label),
+            value = GeoFormat.formatAltitude(location?.altitudeMeters),
+        )
+        LocationHint(
+            state = state,
+            onLocationPermissionAction = onLocationPermissionAction,
+            onRetryLocation = onRetryLocation,
+        )
+    }
+}
+
+@Composable
+private fun LocationRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = mutedContentColor(),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge.merge(TabularNumbers),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LocationDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .height(1.dp)
+            .background(CompassDesign.palette.divider),
+    )
+}
+
+@Composable
+private fun LocationHint(
+    state: CompassUiState,
+    onLocationPermissionAction: () -> Unit,
+    onRetryLocation: () -> Unit,
+) {
+    val location = state.location
+    when (state.locationPermission) {
+        LocationPermissionStatus.NOT_GRANTED -> HintBlock(
+            message = stringResource(R.string.location_permission_hint),
+            buttonText = stringResource(R.string.location_permission_button),
+            onButtonClick = onLocationPermissionAction,
+        )
+        LocationPermissionStatus.PERMANENTLY_DENIED -> HintBlock(
+            message = stringResource(R.string.location_permission_denied_hint),
+            buttonText = stringResource(R.string.location_permission_button),
+            onButtonClick = onLocationPermissionAction,
+        )
+        LocationPermissionStatus.GRANTED_FINE,
+        LocationPermissionStatus.GRANTED_COARSE,
+        -> when {
+            location != null && !location.hasAltitude -> HintBlock(
+                message = stringResource(R.string.location_altitude_missing_hint),
+            )
+            location != null -> Unit
+            state.locationStatus == LocationStatus.LOCATING -> HintBlock(
+                message = stringResource(R.string.location_locating_hint),
+            )
+            state.locationStatus == LocationStatus.UNAVAILABLE -> HintBlock(
+                message = stringResource(R.string.location_unavailable_hint),
+                buttonText = stringResource(R.string.location_retry_button),
+                onButtonClick = onRetryLocation,
+            )
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun HintBlock(
+    message: String,
+    modifier: Modifier = Modifier,
+    buttonText: String? = null,
+    onButtonClick: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = mutedContentColor(),
+            textAlign = TextAlign.Center,
+        )
+        if (buttonText != null && onButtonClick != null) {
+            Spacer(Modifier.height(10.dp))
+            PillButton(
+                text = buttonText,
+                onClick = onButtonClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LevelPage(
+    state: CompassUiState,
+    onRetrySensors: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (state.availability) {
+        SensorAvailability.NO_ACCELEROMETER,
+        SensorAvailability.NO_MAGNETOMETER,
+        SensorAvailability.NO_SENSORS,
+        -> Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            FigureEightAnimation(modifier = Modifier.width(92.dp).height(70.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.calibration_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = content,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = stringResource(R.string.calibration_card_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = content.copy(alpha = 0.80f),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AccuracyDot(accuracy = accuracy)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.calibration_accuracy_value, accuracy.label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = content,
+            Spacer(Modifier.height(24.dp))
+            SensorErrorCard(
+                availability = state.availability,
+                onRetry = onRetrySensors,
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+        else -> BoxWithConstraints(modifier = modifier) {
+            val wide = CompassLayout.isWide(maxWidth.value)
+            val verticalText = TiltMath.formatUnsigned(state.tilt?.pitchDegrees)
+            val verticalReadout = stringResource(R.string.level_vertical_format, verticalText)
+            if (wide) {
+                val dialSize = CompassLayout.wideDialDp(maxWidth.value, maxHeight.value).dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LevelDialBlock(state = state, dialSize = dialSize)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        LevelReadout(
+                            verticalReadout = verticalReadout,
+                            showWaitingHint = state.tilt == null,
+                        )
+                    }
+                }
+            } else {
+                val dialSize = CompassLayout.portraitDialDp(maxWidth.value).dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(10.dp))
+                    LevelDialBlock(state = state, dialSize = dialSize)
+                    Spacer(Modifier.height(16.dp))
+                    LevelReadout(
+                        verticalReadout = verticalReadout,
+                        showWaitingHint = state.tilt == null,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    PillButton(
-                        text = stringResource(R.string.calibration_view_guide),
-                        onClick = onOpenCalibration,
-                        filled = true,
-                    )
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -611,66 +675,150 @@ private fun CalibrationCard(accuracy: AccuracyLevel, onOpenCalibration: () -> Un
 }
 
 @Composable
-private fun AccuracySummaryCard(accuracy: AccuracyLevel, onOpenCalibration: () -> Unit) {
-    val hint = when (accuracy) {
-        AccuracyLevel.MEDIUM -> stringResource(R.string.compass_accuracy_hint_medium)
-        AccuracyLevel.UNKNOWN -> stringResource(R.string.compass_accuracy_hint_unknown)
-        else -> stringResource(R.string.compass_accuracy_hint_good)
+private fun LevelDialBlock(
+    state: CompassUiState,
+    dialSize: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val horizontalText = TiltMath.formatUnsigned(state.tilt?.rollDegrees)
+    val verticalText = TiltMath.formatUnsigned(state.tilt?.pitchDegrees)
+    val description = stringResource(R.string.level_desc, horizontalText, verticalText)
+    Box(
+        modifier = modifier.size(dialSize),
+        contentAlignment = Alignment.Center,
+    ) {
+        LevelDial(
+            tilt = state.tilt,
+            modifier = Modifier.fillMaxSize(),
+            contentDescription = description,
+        )
     }
-    CompassCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccuracyDot(accuracy = accuracy)
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.compass_accuracy_label, accuracy.label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = mutedContentColor(),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            PillButton(
-                text = stringResource(R.string.compass_calibration_guide),
-                onClick = onOpenCalibration,
+}
+
+@Composable
+private fun LevelReadout(
+    verticalReadout: String,
+    showWaitingHint: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = verticalReadout,
+            style = MaterialTheme.typography.headlineMedium.merge(TabularNumbers),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (showWaitingHint) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.level_waiting_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = mutedContentColor(),
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
 
 @Composable
-private fun AccuracyDot(accuracy: AccuracyLevel, modifier: Modifier = Modifier) {
-    val color = when (accuracy) {
-        AccuracyLevel.HIGH -> Color(0xFF2FB36D)
-        AccuracyLevel.MEDIUM -> Color(0xFFE5A100)
-        AccuracyLevel.LOW, AccuracyLevel.UNRELIABLE -> MaterialTheme.colorScheme.error
-        AccuracyLevel.UNKNOWN -> mutedContentColor()
-    }
+private fun HomeTabBar(
+    selected: HomeTab,
+    onSelect: (HomeTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tabs = HomeTab.entries
+    val count = tabs.size
+    val selectedIndex = tabs.indexOf(selected).coerceIn(0, count - 1)
     Box(
-        modifier = modifier.size(14.dp),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.18f)),
-        )
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color),
-        )
+                .width(248.dp)
+                .height(58.dp)
+                .clip(CompassPillShape)
+                .background(CompassGlass.TabTrack)
+                .padding(4.dp),
+        ) {
+            val itemWidth = maxWidth / count
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * selectedIndex,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+                label = "homeTabIndicator",
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .clip(CompassPillShape)
+                    .background(CompassGlass.TabSelected),
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                tabs.forEach { tab ->
+                    val isSelected = tab == selected
+                    val interaction = remember(tab) { MutableInteractionSource() }
+                    val scale = rememberPressedScale(interaction, pressedScale = 0.95f)
+                    val haptics = rememberCompassHaptics()
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) CompassGlass.TabSelectedText else CompassGlass.TabIdleText,
+                        animationSpec = tween(CompassMotion.MEDIUM_MS),
+                        label = "homeTabContent",
+                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .clip(CompassPillShape)
+                            .selectable(
+                                selected = isSelected,
+                                interactionSource = interaction,
+                                indication = ripple(
+                                    bounded = true,
+                                    color = Color.White.copy(alpha = 0.16f),
+                                ),
+                                role = Role.Tab,
+                                onClick = {
+                                    if (!isSelected) {
+                                        haptics(CompassHaptic.TICK)
+                                        onSelect(tab)
+                                    }
+                                },
+                            ),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        when (tab) {
+                            HomeTab.COMPASS -> CompassTabIcon(
+                                modifier = Modifier.size(19.dp),
+                                tint = contentColor,
+                            )
+                            HomeTab.LEVEL -> LevelTabIcon(
+                                modifier = Modifier.size(19.dp),
+                                tint = contentColor,
+                            )
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = contentColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
