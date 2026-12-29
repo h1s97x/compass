@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zenkit.compass.ui.theme.CompassDesign
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -40,6 +42,7 @@ private fun textPaint(color: Color, sizePx: Float, bold: Boolean): Paint = Paint
 
 /**
  * 大罗盘表盘：刻度盘整体随航向平滑反向旋转，顶部固定索引三角与指针指向手机朝向。
+ * 表盘带径向渐变底座、外圈光晕与发丝描边，浅色 / 深色各取色板层次。
  *
  * [headingDegrees] 传入连续的展开角度（可超过 0–360），这样从 359° 到 1° 时表盘
  * 只会继续转过 2°，不会反向转一整圈。
@@ -55,14 +58,14 @@ fun CompassDial(
         animationSpec = tween(durationMillis = DIAL_FOLLOW_MILLIS, easing = LinearEasing),
         label = "dialHeading",
     )
+    val palette = CompassDesign.palette
     val colors = MaterialTheme.colorScheme
-    val surface = colors.surface
     val onSurface = colors.onSurface
-    val muted = onSurface.copy(alpha = 0.55f)
+    val muted = palette.mutedText
     val faint = onSurface.copy(alpha = 0.26f)
     val north = colors.error
     val accent = colors.primary
-    val outline = colors.outline
+    val ring = palette.dialRing
 
     val density = LocalDensity.current
     val cardinalPaint = remember(onSurface, density) {
@@ -87,12 +90,24 @@ fun CompassDial(
     Canvas(modifier = dialModifier.fillMaxSize()) {
         val radius = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
+        val faceRadius = radius - 1.dp.toPx()
 
-        // 表盘底座与描边
-        drawCircle(color = surface, radius = radius - 1.dp.toPx(), center = center)
+        // 外圈柔和光晕
+        drawCircle(color = palette.dialHalo, radius = radius, center = center)
+
+        // 表盘底座：中心亮、边缘略深的径向渐变 + 发丝描边
         drawCircle(
-            color = outline,
-            radius = radius - 1.dp.toPx(),
+            brush = Brush.radialGradient(
+                colors = listOf(palette.dialFaceCenter, palette.dialFaceEdge),
+                center = center,
+                radius = faceRadius,
+            ),
+            radius = faceRadius,
+            center = center,
+        )
+        drawCircle(
+            color = ring,
+            radius = faceRadius,
             center = center,
             style = Stroke(width = 1.dp.toPx()),
         )
@@ -134,7 +149,7 @@ fun CompassDial(
 
             // 内侧装饰细环
             drawCircle(
-                color = outline.copy(alpha = 0.7f),
+                color = ring.copy(alpha = 0.8f),
                 radius = radius * 0.47f,
                 center = center,
                 style = Stroke(width = 1.dp.toPx()),
@@ -174,8 +189,13 @@ fun CompassDial(
             }
         }
 
-        // 顶部固定索引三角
+        // 顶部固定索引三角与柔光底
         val markerTop = center.y - radius + 6.dp.toPx()
+        drawCircle(
+            color = accent.copy(alpha = 0.12f),
+            radius = 13.dp.toPx(),
+            center = Offset(center.x, markerTop + 3.dp.toPx()),
+        )
         val markerPath = Path().apply {
             moveTo(center.x, markerTop + 9.dp.toPx())
             lineTo(center.x - 6.dp.toPx(), markerTop)
@@ -184,7 +204,7 @@ fun CompassDial(
         }
         drawPath(markerPath, color = accent)
 
-        // 固定在中央的指针：上半红色指向手机朝向，下半灰色
+        // 固定在中央的指针：上半红色指向手机朝向，下半中性色
         val needleHalfWidth = 8.dp.toPx()
         val needleTop = center.y - radius * 0.36f
         val needleBottom = center.y + radius * 0.30f
@@ -204,9 +224,9 @@ fun CompassDial(
         drawPath(needleNorth, color = north)
 
         // 中心轴帽
-        drawCircle(color = surface, radius = 7.dp.toPx(), center = center)
+        drawCircle(color = palette.dialFaceCenter, radius = 7.dp.toPx(), center = center)
         drawCircle(
-            color = outline,
+            color = ring,
             radius = 7.dp.toPx(),
             center = center,
             style = Stroke(width = 1.5.dp.toPx()),
