@@ -4,6 +4,7 @@ import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.MagneticDisturbanceDetector
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
@@ -15,6 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -359,5 +361,67 @@ class CompassViewModelTest {
 
         viewModel.retrySensors()
         assertEquals(HeadingSource.ACCELEROMETER_MAGNETOMETER, viewModel.uiState.value.headingSource)
+    }
+
+    @Test
+    fun reportsFieldStrengthAndFlagsSustainedDisturbance() {
+        viewModel.onResume()
+        val normalAccel = simulatedReadings(0f).first
+        val normalMag = simulatedReadings(0f).second
+        source.emitRaw(normalAccel, normalMag)
+        assertEquals(44.7f, viewModel.uiState.value.fieldStrengthMicroTesla!!, 0.1f)
+        assertFalse(viewModel.uiState.value.magneticDisturbed)
+
+        val strongMag = floatArrayOf(0f, 100f, -40f) // 约 107.7 µT
+        repeat(MagneticDisturbanceDetector.DEFAULT_ENTER_STREAK - 1) {
+            source.emitRaw(normalAccel, strongMag)
+        }
+        assertFalse(viewModel.uiState.value.magneticDisturbed)
+        source.emitRaw(normalAccel, strongMag)
+        assertTrue(viewModel.uiState.value.magneticDisturbed)
+        assertEquals(107.7f, viewModel.uiState.value.fieldStrengthMicroTesla!!, 0.1f)
+
+        repeat(MagneticDisturbanceDetector.DEFAULT_EXIT_STREAK - 1) {
+            source.emitRaw(normalAccel, normalMag)
+        }
+        assertTrue(viewModel.uiState.value.magneticDisturbed)
+        source.emitRaw(normalAccel, normalMag)
+        assertFalse(viewModel.uiState.value.magneticDisturbed)
+        assertEquals(44.7f, viewModel.uiState.value.fieldStrengthMicroTesla!!, 0.1f)
+        assertTrue(viewModel.uiState.value.hasReading)
+    }
+
+    @Test
+    fun fieldStrengthStillUpdatesWhileRotationVectorActiveAndResetsOnRetry() {
+        viewModel.onResume()
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        source.emitRaw(
+            accel = simulatedReadings(0f).first,
+            mag = floatArrayOf(0f, 100f, -40f),
+            accuracy = AccuracyLevel.MEDIUM,
+        )
+        var state = viewModel.uiState.value
+        assertEquals(107.7f, state.fieldStrengthMicroTesla!!, 0.1f)
+        assertEquals(AccuracyLevel.MEDIUM, state.accuracy)
+        assertEquals(90, state.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+
+        viewModel.retrySensors()
+        state = viewModel.uiState.value
+        assertNull(state.fieldStrengthMicroTesla)
+        assertFalse(state.magneticDisturbed)
+    }
+
+    @Test
+    fun sensorUnavailableClearsDisturbanceFlag() {
+        viewModel.onResume()
+        val strongMag = floatArrayOf(0f, 100f, -40f)
+        repeat(MagneticDisturbanceDetector.DEFAULT_ENTER_STREAK) {
+            source.emitRaw(simulatedReadings(0f).first, strongMag)
+        }
+        assertTrue(viewModel.uiState.value.magneticDisturbed)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.NO_MAGNETOMETER)
+        assertFalse(viewModel.uiState.value.magneticDisturbed)
     }
 }

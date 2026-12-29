@@ -9,6 +9,8 @@ import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.MagneticDisturbanceDetector
+import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.domain.RotationVectorMath
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.sensor.AccuracyLevel
@@ -27,6 +29,7 @@ class CompassViewModel(
     private val sensorSource: CompassSensorSource,
     private val settingsStore: SettingsStore,
     private val smoother: HeadingSmoother = HeadingSmoother(),
+    private val disturbanceDetector: MagneticDisturbanceDetector = MagneticDisturbanceDetector(),
 ) : ViewModel(), CompassSensorSource.Listener {
 
     private val _uiState = MutableStateFlow(CompassUiState(settings = settingsStore.load()))
@@ -47,7 +50,8 @@ class CompassViewModel(
         smoother.reset()
         invalidStreak = 0
         rotationVectorActive = false
-        _uiState.update { it.copy(timedOut = false, dataAbnormal = false) }
+        disturbanceDetector.reset()
+        _uiState.update { it.copy(timedOut = false, dataAbnormal = false, magneticDisturbed = false) }
         sensorSource.start()
     }
 
@@ -63,6 +67,7 @@ class CompassViewModel(
         smoother.reset()
         invalidStreak = 0
         rotationVectorActive = false
+        disturbanceDetector.reset()
         _uiState.update {
             it.copy(
                 availability = SensorAvailability.CHECKING,
@@ -72,6 +77,8 @@ class CompassViewModel(
                 unwrappedMagneticHeading = 0f,
                 accuracy = AccuracyLevel.UNKNOWN,
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
+                fieldStrengthMicroTesla = null,
+                magneticDisturbed = false,
             )
         }
         if (resumed) {
@@ -82,11 +89,13 @@ class CompassViewModel(
     override fun onAvailabilityChanged(availability: SensorAvailability) {
         _uiState.update { state ->
             val usable = availability == SensorAvailability.READY
+            if (!usable) disturbanceDetector.reset()
             state.copy(
                 availability = availability,
                 hasReading = if (usable) state.hasReading else false,
                 timedOut = if (usable) state.timedOut else false,
                 dataAbnormal = if (usable) state.dataAbnormal else false,
+                magneticDisturbed = if (usable) state.magneticDisturbed else false,
             )
         }
     }
@@ -96,9 +105,17 @@ class CompassViewModel(
         magnetometer: FloatArray,
         accuracy: AccuracyLevel,
     ) {
+        val magnitude = MagneticFieldMath.magnitudeMicroTesla(magnetometer)
+        val disturbed = disturbanceDetector.update(magnitude)
         if (rotationVectorActive) {
-            // 航向由旋转矢量驱动，这里只同步磁力计精度，避免叉积法覆盖融合结果。
-            _uiState.update { state -> state.copy(accuracy = accuracy) }
+            // 航向由旋转矢量驱动，这里只同步磁力计精度与磁场强度，避免叉积法覆盖融合结果。
+            _uiState.update { state ->
+                state.copy(
+                    accuracy = accuracy,
+                    fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
+                    magneticDisturbed = disturbed,
+                )
+            }
             return
         }
         val azimuth = AzimuthMath.computeAzimuth(accelerometer, magnetometer)
@@ -107,6 +124,8 @@ class CompassViewModel(
             _uiState.update { state ->
                 state.copy(
                     accuracy = accuracy,
+                    fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
+                    magneticDisturbed = disturbed,
                     dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
                 )
             }
@@ -123,6 +142,8 @@ class CompassViewModel(
                 unwrappedMagneticHeading = smoothed,
                 accuracy = accuracy,
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
+                fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
+                magneticDisturbed = disturbed,
             )
         }
     }

@@ -18,6 +18,10 @@ data class CompassUiState(
     val accuracy: AccuracyLevel = AccuracyLevel.UNKNOWN,
     /** 当前航向解算来源：系统旋转矢量融合优先，缺失时回退加速度计 + 磁力计。 */
     val headingSource: HeadingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
+    /** 最近一次有效磁场强度（µT），用于磁干扰提示与设置展示。 */
+    val fieldStrengthMicroTesla: Float? = null,
+    /** 磁场强度持续超出正常地磁范围（20–80 µT）时为 true。 */
+    val magneticDisturbed: Boolean = false,
     val settings: CompassSettings = CompassSettings(),
 ) {
     /** 显示航向的连续角度 = 平滑后的磁北航向 + 真北修正偏移。 */
