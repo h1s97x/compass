@@ -87,6 +87,18 @@ class RotationVectorMathTest {
         assertAzimuthNull(floatArrayOf(0f, 0f, 0f, 0f))
         // 3 元素向量模长超过 1 时 w² 为负，无法还原四元数。
         assertAzimuthNull(floatArrayOf(0.8f, 0.8f, 0.8f))
+        // 3 元素向量模长恰好为 1 时 w = 0，无法提供完整旋转。
+        assertAzimuthNull(floatArrayOf(1f, 0f, 0f))
+        assertAzimuthNull(floatArrayOf(2f, 0f, 0f))
+    }
+
+    @Test
+    fun extraElementsAreIgnoredAndScalarSignDoesNotChangeHeading() {
+        assertAzimuth(0f, floatArrayOf(0f, 0f, 0f, 1f, 0.5f))
+        assertAzimuth(90f, floatArrayOf(0f, 0f, -0.7071068f, 0.7071068f, -3f))
+        // 四元数 q 与 -q 表示同一旋转。
+        assertAzimuth(0f, floatArrayOf(0f, 0f, 0f, -1f))
+        assertAzimuth(90f, floatArrayOf(0f, 0f, 0.7071068f, -0.7071068f))
     }
 
     /** 复合四元数 qYaw * qTilt：先做倾斜姿态，再整体绕世界 Z 轴旋转 yawDegrees。 */

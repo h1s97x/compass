@@ -96,8 +96,30 @@ class AzimuthMathTest {
         assertEquals("+6.0°", AzimuthMath.formatDeclination(6f))
         assertEquals("-5.5°", AzimuthMath.formatDeclination(-5.5f))
         assertEquals("0.0°", AzimuthMath.formatDeclination(0f))
+        assertEquals("0.0°", AzimuthMath.formatDeclination(-0.0f))
         assertEquals("0.0°", AzimuthMath.formatDeclination(-0.04f))
         assertEquals("+0.1°", AzimuthMath.formatDeclination(0.06f))
+        assertEquals("-0.1°", AzimuthMath.formatDeclination(-0.06f))
         assertEquals("0.0°", AzimuthMath.formatDeclination(Float.NaN))
+        assertEquals("0.0°", AzimuthMath.formatDeclination(Float.POSITIVE_INFINITY))
+    }
+
+    @Test
+    fun headingDegreesHandlesFullTurnsAndNonFiniteInput() {
+        assertEquals(0, AzimuthMath.headingDegreesInt(360f))
+        assertEquals(0, AzimuthMath.headingDegreesInt(-360f))
+        assertEquals(270, AzimuthMath.headingDegreesInt(-90f))
+        assertEquals(0, AzimuthMath.headingDegreesInt(Float.NaN))
+        assertEquals(0, AzimuthMath.headingDegreesInt(Float.POSITIVE_INFINITY))
+        assertEquals("0°", AzimuthMath.formatDegrees(Float.NaN))
+    }
+
+    @Test
+    fun computeAzimuthIgnoresExtraVectorElements() {
+        val (accel, mag) = simulatedReadings(135f)
+        val accelExtra = accel + 99f
+        val magExtra = mag + -99f
+        val heading = AzimuthMath.computeAzimuth(accelExtra, magExtra)
+        assertHeadingEquals(135f, heading)
     }
 }

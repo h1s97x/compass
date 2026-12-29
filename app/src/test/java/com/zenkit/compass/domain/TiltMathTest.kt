@@ -64,9 +64,11 @@ class TiltMathTest {
     @Test
     fun levelThresholdIsOneDegreeBothAxes() {
         assertTrue(TiltReading(1.0f, -1.0f).isLevel)
+        assertTrue(TiltReading(-1.0f, 1.0f).isLevel)
         assertTrue(TiltReading(0f, 0.9f).isLevel)
         assertFalse(TiltReading(1.01f, 0f).isLevel)
         assertFalse(TiltReading(0f, -1.2f).isLevel)
+        assertFalse(TiltReading(Float.NaN, 0f).isLevel)
     }
 
     @Test
@@ -74,8 +76,23 @@ class TiltMathTest {
         assertNull(TiltMath.fromAccelerometer(floatArrayOf()))
         assertNull(TiltMath.fromAccelerometer(floatArrayOf(0f, 0f)))
         assertNull(TiltMath.fromAccelerometer(FloatArray(3)))
+        assertNull(TiltMath.fromAccelerometer(floatArrayOf(0f, 0f, 1e-4f)))
         assertNull(TiltMath.fromAccelerometer(floatArrayOf(Float.NaN, 0f, 9.8f)))
         assertNull(TiltMath.fromAccelerometer(floatArrayOf(0f, Float.POSITIVE_INFINITY, 9.8f)))
+        assertNull(TiltMath.fromAccelerometer(floatArrayOf(0f, 0f, Float.NEGATIVE_INFINITY)))
+    }
+
+    @Test
+    fun extraAxesAreIgnoredAndInvertedDeviceReportsRightAngle() {
+        val flat = TiltMath.fromAccelerometer(floatArrayOf(0f, 0f, 9.81f, 123f))
+        assertTilt(flat, 0f, 0f)
+        assertTrue(flat!!.isLevel)
+
+        val inverted = TiltMath.fromAccelerometer(floatArrayOf(0f, 0f, -9.81f))
+        assertNotNull(inverted)
+        assertEquals(180f, kotlin.math.abs(inverted.pitchDegrees), 0.05f)
+        assertEquals(180f, kotlin.math.abs(inverted.rollDegrees), 0.05f)
+        assertFalse(inverted.isLevel)
     }
 
     @Test
@@ -85,10 +102,12 @@ class TiltMathTest {
         assertEquals("12°", TiltMath.formatUnsigned(12.34f))
         assertEquals("1°", TiltMath.formatUnsigned(-0.5f))
         assertEquals("0°", TiltMath.formatUnsigned(0f))
+        assertEquals("0°", TiltMath.formatUnsigned(-0.0f))
         assertEquals("0°", TiltMath.formatUnsigned(-0.04f))
         assertEquals("90°", TiltMath.formatUnsigned(-90f))
         assertEquals("--", TiltMath.formatUnsigned(null))
         assertEquals("--", TiltMath.formatUnsigned(Float.NaN))
         assertEquals("--", TiltMath.formatUnsigned(Float.POSITIVE_INFINITY))
+        assertEquals("--", TiltMath.formatUnsigned(Float.NEGATIVE_INFINITY))
     }
 }

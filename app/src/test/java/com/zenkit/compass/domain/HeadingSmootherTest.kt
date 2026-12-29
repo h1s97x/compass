@@ -72,4 +72,25 @@ class HeadingSmootherTest {
         val smoother = HeadingSmoother()
         assertEquals(0f, smoother.update(Float.NaN))
     }
+
+    @Test
+    fun snapThresholdIsInclusiveAndBelowThresholdUsesNormalAlpha() {
+        val atThreshold = HeadingSmoother(alpha = 0.2f, snapThresholdDegrees = 60f, snapAlpha = 0.6f)
+        atThreshold.update(0f)
+        assertEquals(36f, atThreshold.update(60f), 0.001f)
+
+        val belowThreshold = HeadingSmoother(alpha = 0.2f, snapThresholdDegrees = 60f, snapAlpha = 0.6f)
+        belowThreshold.update(0f)
+        assertEquals(11.98f, belowThreshold.update(59.9f), 0.001f)
+    }
+
+    @Test
+    fun rawAnglesOutsideZeroTo360AreNormalizedBeforeSmoothing() {
+        val smoother = HeadingSmoother(alpha = 0.5f, snapThresholdDegrees = 60f, snapAlpha = 0.6f)
+        assertEquals(270f, smoother.update(-90f))
+        // -10° 归一化为 350°：从 270° 到 350° 最短弧 +80°，达到阈值走 snap 0.6。
+        assertEquals(318f, smoother.update(-10f), 0.001f)
+        // 720° 归一化为 0°：从 318° 到 0° 最短弧 +42°，低于阈值走 alpha 0.5。
+        assertEquals(339f, smoother.update(720f), 0.001f)
+    }
 }

@@ -15,6 +15,8 @@ class CompassSettingsTest {
     fun themeModeParsesByNameWithSystemFallback() {
         assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName(null))
         assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName("unknown"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName(""))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName("dark"))
         assertEquals(ThemeMode.LIGHT, ThemeMode.fromName("LIGHT"))
         assertEquals(ThemeMode.DARK, ThemeMode.fromName("DARK"))
         assertEquals("跟随系统", ThemeMode.SYSTEM.label)
@@ -23,5 +25,6 @@ class CompassSettingsTest {
 
         val updated = CompassSettings().withTheme(ThemeMode.DARK)
         assertEquals(ThemeMode.DARK, updated.themeMode)
+        assertEquals(ThemeMode.SYSTEM, CompassSettings().withTheme(ThemeMode.SYSTEM).themeMode)
     }
 }

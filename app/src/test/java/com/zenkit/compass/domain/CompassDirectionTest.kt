@@ -44,6 +44,27 @@ class CompassDirectionTest {
         assertEquals("东", CompassDirection.fromAzimuth(450f).label)
         assertEquals("西", CompassDirection.fromAzimuth(-90f).label)
         assertEquals("北", CompassDirection.fromAzimuth(Float.NaN).label)
+        assertEquals("北", CompassDirection.fromAzimuth(720f).label)
+        assertEquals("北", CompassDirection.fromAzimuth(-720f).label)
+        assertEquals("北", CompassDirection.fromAzimuth(Float.POSITIVE_INFINITY).label)
+    }
+
+    @Test
+    fun allSectorBoundariesMapToCenteredDirections() {
+        val cases = listOf(
+            22.5f to "东北",
+            67.5f to "东",
+            112.5f to "东南",
+            157.5f to "南",
+            202.5f to "西南",
+            247.5f to "西",
+            292.5f to "西北",
+            337.5f to "北",
+            337.49f to "西北",
+        )
+        for ((azimuth, label) in cases) {
+            assertEquals(label, CompassDirection.fromAzimuth(azimuth).label, "azimuth=$azimuth")
+        }
     }
 
     @Test

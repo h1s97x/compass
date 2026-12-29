@@ -88,5 +88,27 @@ class Wmm2025Test {
         assertEquals(2026.0 + 364.0 / 365.0, Wmm2025.currentDecimalYear(LocalDate.of(2026, 12, 31)), 1e-9)
         // 2028 为闰年。
         assertEquals(2028.0 + 182.0 / 366.0, Wmm2025.currentDecimalYear(LocalDate.of(2028, 7, 1)), 1e-9)
+        assertEquals(2025.0, Wmm2025.currentDecimalYear(LocalDate.of(2025, 1, 1)), 1e-9)
+    }
+
+    @Test
+    fun modelBoundariesAreInclusiveAndNullAltitudeMatchesSeaLevel() {
+        assertNotNull(Wmm2025.declinationDegrees(0.0, 0.0, 0.0, 2025.0))
+        assertNotNull(Wmm2025.declinationDegrees(0.0, 0.0, 0.0, 2030.0))
+        assertNull(Wmm2025.declinationDegrees(0.0, 0.0, 0.0, 2024.999))
+        assertNull(Wmm2025.declinationDegrees(0.0, 0.0, 0.0, 2030.0001))
+
+        val nullAltitude = Wmm2025.declinationDegrees(39.9042, 116.4074, null, 2026.0)
+        val zeroAltitude = Wmm2025.declinationDegrees(39.9042, 116.4074, 0.0, 2026.0)
+        assertNotNull(nullAltitude)
+        assertNotNull(zeroAltitude)
+        assertEquals(zeroAltitude, nullAltitude, 1e-12)
+
+        assertNotNull(Wmm2025.declinationDegrees(90.0, 180.0, 0.0, 2026.0))
+        assertNotNull(Wmm2025.declinationDegrees(-90.0, -180.0, 0.0, 2026.0))
+        assertNotNull(Wmm2025.declinationDegrees(0.0, 0.0, -500.0, 2026.0))
+        assertNotNull(Wmm2025.declinationDegrees(0.0, 0.0, 1_000_000.0, 2026.0))
+        assertNull(Wmm2025.declinationDegrees(39.0, 116.0, 0.0, Double.POSITIVE_INFINITY))
+        assertNull(Wmm2025.declinationDegrees(39.0, 116.0, 0.0, Double.NaN))
     }
 }
