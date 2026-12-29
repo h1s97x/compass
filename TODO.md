@@ -36,6 +36,7 @@
   - 极大有限磁场强度格式化不再发生整数溢出（`MagneticFieldMath`）；
   - GPS 与回退 provider 定位按时间戳选择最新一路，时间相同优先 GPS（新增 `LocationFixSelector`，接入 `AndroidLocationSource`）。
 - [x] **新增单测**：新增 `CompassUiStateTest` 6 项，并扩充 `CompassViewModelTest`、`GeoFormatTest`、`MagneticFieldMathTest`、`LocationModelsTest`、`HeadingSmootherTest`、`TiltMathTest`、`RotationVectorMathTest`、`Wmm2025Test`、`AzimuthMathTest`、`CompassDirectionTest`、`CompassSettingsTest`；单元测试总数由 107 增至 135 项（+28）。
+- [x] **0.0.2 发版重建**：版本号升至 0.0.2 后重新执行 `:app:testDebugUnitTest :app:assembleDebug` 成功，**135 项单测全部通过**（0 失败 / 0 跳过），产出 `app/build/outputs/apk/debug/app-debug.apk`（10,730,412 字节，2026-12-30 01:00）；`aapt2 dump badging` 核对 `versionCode=2`、`versionName=0.0.2`、`targetSdkVersion=36`。
 - [ ] **未在真机 / 模拟器运行**：本轮为纯代码改动、未开模拟器；界面、权限与真实定位 / 传感器链路待按下方验收步骤上机核对。
 
 ### 本轮（2026-12-29 夜，离线 WMM2025 + 经纬度海拔 + 深色玻璃界面改版，仅 JVM 单测与构建）
