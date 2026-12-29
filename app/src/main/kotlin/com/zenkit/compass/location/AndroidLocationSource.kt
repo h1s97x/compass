@@ -9,6 +9,8 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import com.zenkit.compass.domain.GeoPoint
+import com.zenkit.compass.domain.LocationFix
+import com.zenkit.compass.domain.LocationFixSelector
 import com.zenkit.compass.domain.LocationProviderSelector
 
 /**
@@ -25,8 +27,8 @@ class AndroidLocationSource(context: Context) : LocationSource {
     override var listener: LocationSource.Listener? = null
 
     private var started = false
-    private var gpsLocation: GeoPoint? = null
-    private var fallbackLocation: GeoPoint? = null
+    private var gpsFix: LocationFix? = null
+    private var fallbackFix: LocationFix? = null
 
     private val platformListener = object : PlatformLocationListener {
         override fun onLocationChanged(location: Location) {
@@ -43,8 +45,8 @@ class AndroidLocationSource(context: Context) : LocationSource {
     override fun start() {
         if (started) return
         started = true
-        gpsLocation = null
-        fallbackLocation = null
+        gpsFix = null
+        fallbackFix = null
 
         val fine = hasFinePermission()
         val coarse = hasCoarsePermission()
@@ -93,20 +95,25 @@ class AndroidLocationSource(context: Context) : LocationSource {
             val last = runCatching { manager.getLastKnownLocation(provider) }.getOrNull() ?: continue
             if (now - last.time > LAST_KNOWN_MAX_AGE_MILLIS) continue
             val point = last.toGeoPoint() ?: continue
-            if (provider == LocationProviderSelector.GPS) {
-                gpsLocation = point
+            val fix = LocationFix(
+                point = point,
+                timestampMillis = last.time,
+                fromGps = provider == LocationProviderSelector.GPS,
+            )
+            if (fix.fromGps) {
+                gpsFix = fix
             } else {
-                fallbackLocation = point
+                fallbackFix = LocationFixSelector.select(fallbackFix, fix)
             }
         }
-        (gpsLocation ?: fallbackLocation)?.let { listener?.onLocation(it) }
+        LocationFixSelector.select(gpsFix, fallbackFix)?.let { listener?.onLocation(it.point) }
     }
 
     override fun stop() {
         if (!started) return
         started = false
-        gpsLocation = null
-        fallbackLocation = null
+        gpsFix = null
+        fallbackFix = null
         val manager = locationManager ?: return
         runCatching { manager.removeUpdates(platformListener) }
     }
@@ -114,14 +121,19 @@ class AndroidLocationSource(context: Context) : LocationSource {
     private fun handleLocation(location: Location) {
         if (!started) return
         val point = location.toGeoPoint() ?: return
-        if (location.provider == LocationProviderSelector.GPS) {
-            gpsLocation = point
+        val fix = LocationFix(
+            point = point,
+            timestampMillis = location.time,
+            fromGps = location.provider == LocationProviderSelector.GPS,
+        )
+        if (fix.fromGps) {
+            gpsFix = fix
         } else {
-            fallbackLocation = point
+            fallbackFix = LocationFixSelector.select(fallbackFix, fix)
         }
-        // 优先 GPS（含海拔）；GPS 尚未定位时先用网络等回退 provider 的经纬度。
-        val preferred = gpsLocation ?: fallbackLocation ?: return
-        listener?.onLocation(preferred)
+        // GPS 与回退 provider 都有定位时取时间更新的一路；GPS 尚未定位或失去更新时回退网络定位。
+        val preferred = LocationFixSelector.select(gpsFix, fallbackFix) ?: return
+        listener?.onLocation(preferred.point)
     }
 
     private fun Location.toGeoPoint(): GeoPoint? {

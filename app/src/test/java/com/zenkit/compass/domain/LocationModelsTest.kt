@@ -85,4 +85,65 @@ class LocationModelsTest {
         assertFalse(LocationProviderSelector.requiresFinePermission("network"))
         assertFalse(LocationProviderSelector.requiresFinePermission("passive"))
     }
+
+    @Test
+    fun selectorWithoutCoarsePermissionStillAllowsFallbackProviders() {
+        // 仅有精确权限（系统实际会同时授予大致权限，这里按纯逻辑校验）时仍包含网络定位。
+        assertEquals(
+            listOf("gps", "network"),
+            LocationProviderSelector.selectProviders(setOf("gps", "network"), fineGranted = true, coarseGranted = false),
+        )
+        assertEquals(
+            listOf("gps", "network"),
+            LocationProviderSelector.selectProviders(setOf("gps", "network", " "), fineGranted = true, coarseGranted = false),
+        )
+        // GPS 不可用时不凭空生成 gps；仅有 GPS 且无精确权限时返回空列表。
+        assertEquals(
+            listOf("network"),
+            LocationProviderSelector.selectProviders(setOf("network"), fineGranted = true, coarseGranted = true),
+        )
+        assertEquals(
+            emptyList(),
+            LocationProviderSelector.selectProviders(setOf("gps"), fineGranted = false, coarseGranted = true),
+        )
+    }
+
+    @Test
+    fun permissionStatusFlagsMatchStates() {
+        val expected = mapOf(
+            LocationPermissionStatus.GRANTED_FINE to Triple(true, false, false),
+            LocationPermissionStatus.GRANTED_COARSE to Triple(true, false, false),
+            LocationPermissionStatus.NOT_GRANTED to Triple(false, true, false),
+            LocationPermissionStatus.PERMANENTLY_DENIED to Triple(false, false, true),
+        )
+        for ((status, flags) in expected) {
+            assertEquals(flags.first, status.canLocate, "canLocate for $status")
+            assertEquals(flags.second, status.canRequest, "canRequest for $status")
+            assertEquals(flags.third, status.needsSettings, "needsSettings for $status")
+        }
+        // 已授权时无论是否曾请求 / 是否可展示说明，都直接返回已授权状态。
+        assertEquals(
+            LocationPermissionStatus.GRANTED_FINE,
+            LocationPermissions.resolve(true, false, hasRequested = false, shouldShowRationale = true),
+        )
+        assertEquals(
+            LocationPermissionStatus.GRANTED_COARSE,
+            LocationPermissions.resolve(false, true, hasRequested = false, shouldShowRationale = false),
+        )
+    }
+
+    @Test
+    fun locationFixSelectorPrefersNewestAndGpsOnTimestampTie() {
+        val olderGps = LocationFix(GeoPoint(30.0, 120.0, 10.0), timestampMillis = 1_000L, fromGps = true)
+        val newerFallback = LocationFix(GeoPoint(31.0, 121.0), timestampMillis = 2_000L, fromGps = false)
+        val newerGps = LocationFix(GeoPoint(32.0, 122.0, 20.0), timestampMillis = 3_000L, fromGps = true)
+        val tieFallback = LocationFix(GeoPoint(33.0, 123.0), timestampMillis = 3_000L, fromGps = false)
+
+        assertEquals(newerFallback, LocationFixSelector.select(olderGps, newerFallback))
+        assertEquals(newerGps, LocationFixSelector.select(newerGps, newerFallback))
+        assertEquals(newerGps, LocationFixSelector.select(newerGps, tieFallback))
+        assertEquals(olderGps, LocationFixSelector.select(olderGps, null))
+        assertEquals(newerFallback, LocationFixSelector.select(null, newerFallback))
+        kotlin.test.assertNull(LocationFixSelector.select(null, null))
+    }
 }

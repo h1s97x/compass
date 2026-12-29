@@ -51,6 +51,28 @@ enum class LocationStatus {
     UNAVAILABLE,
 }
 
+/** 带时间戳与来源的一次定位结果，用于在 GPS 与回退 provider 之间挑选最新定位。 */
+data class LocationFix(
+    val point: GeoPoint,
+    val timestampMillis: Long,
+    val fromGps: Boolean,
+)
+
+/**
+ * 定位结果新旧选择规则：
+ * 1. 只有一路时直接采用；
+ * 2. 两路都有时取时间更新的一路，时间相同时优先 GPS（更精确且可带海拔）。
+ * 这样 GPS 失去信号后不会让旧坐标长期覆盖持续更新的网络定位。
+ */
+object LocationFixSelector {
+    fun select(gps: LocationFix?, fallback: LocationFix?): LocationFix? = when {
+        gps == null -> fallback
+        fallback == null -> gps
+        fallback.timestampMillis > gps.timestampMillis -> fallback
+        else -> gps
+    }
+}
+
 /**
  * 定位 provider 选择与回退规则（provider id 与 Android LocationManager 同名）：
  * 1. 优先 GPS（仅精确位置权限可用，且能提供海拔）；
