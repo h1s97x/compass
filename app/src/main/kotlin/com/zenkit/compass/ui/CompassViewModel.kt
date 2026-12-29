@@ -268,6 +268,7 @@ class CompassViewModel(
     }
 
     override fun onLocation(point: GeoPoint) {
+        if (!_uiState.value.locationPermission.canLocate) return
         if (!point.isValid) return
         val declination = declinationCalculator(point)?.takeIf { it.isFinite() } ?: 0f
         _uiState.update { state ->
@@ -280,6 +281,7 @@ class CompassViewModel(
     }
 
     override fun onLocationUnavailable() {
+        if (!_uiState.value.locationPermission.canLocate) return
         _uiState.update { state ->
             if (state.location != null) {
                 // 重试定位失败时仍保留上次有效坐标，状态回到「已获取」，避免一直停在「定位中」。

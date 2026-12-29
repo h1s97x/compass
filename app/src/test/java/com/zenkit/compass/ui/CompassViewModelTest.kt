@@ -885,4 +885,56 @@ class CompassViewModelTest {
         assertEquals(LocationPermissionStatus.GRANTED_FINE, state.locationPermission)
         assertEquals(5f, state.declinationDegrees)
     }
+
+    @Test
+    fun lateLocationCallbacksAfterPermissionRevokedAreIgnored() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 10f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        location.emitLocation(GeoPoint(37.47, 122.13, 25.8))
+
+        vm.updateLocationPermission(LocationPermissionStatus.NOT_GRANTED)
+        location.emitLocation(GeoPoint(30.0, 120.0, 10.0))
+        var state = vm.uiState.value
+        assertNull(state.location)
+        assertEquals(0f, state.declinationDegrees)
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+        assertEquals(LocationPermissionStatus.NOT_GRANTED, state.locationPermission)
+
+        location.emitUnavailable()
+        state = vm.uiState.value
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+        assertNull(state.location)
+    }
+
+    @Test
+    fun locationCallbacksAfterPermissionMissingCallbackAreIgnored() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 10f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        location.emitPermissionMissing()
+
+        location.emitLocation(GeoPoint(37.47, 122.13, 25.8))
+        val state = vm.uiState.value
+        assertEquals(LocationPermissionStatus.NOT_GRANTED, state.locationPermission)
+        assertNull(state.location)
+        assertEquals(0f, state.declinationDegrees)
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+    }
 }
