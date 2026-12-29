@@ -16,7 +16,7 @@ class MagneticFieldMathTest {
         val magnitude = MagneticFieldMath.magnitudeMicroTesla(floatArrayOf(0f, 20f, -40f))
         assertNotNull(magnitude)
         assertEquals(sqrt(2000f), magnitude, 0.001f)
-        assertEquals(44.7f, magnitude, 0.01f)
+        assertEquals("44.7 µT", MagneticFieldMath.formatMicroTesla(magnitude))
         assertFalse(MagneticFieldMath.isDisturbed(magnitude))
     }
 
