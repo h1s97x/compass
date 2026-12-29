@@ -71,7 +71,7 @@ private enum class StatusKind { TIMEOUT, ABNORMAL, CALIBRATION, WAITING, ACCURAC
 
 /**
  * 指南针主界面（单页）：渐变画布上依次为顶部标题与设置入口、中央大罗盘、
- * 实时度数与方位、磁北 / 真北快捷切换、精度 / 校准 / 异常状态卡片。
+ * 实时度数与方位、磁北 / 真北快捷切换、精度 / 校准 / 异常状态卡片与水平仪卡片。
  * 宽度达到 600dp 时切换为左右双栏，窄屏自动收窄表盘。
  */
 @Composable
@@ -171,6 +171,11 @@ fun CompassScreen(
                                         onOpenCalibration = { showCalibration = true },
                                         modifier = Modifier.staggeredAppear(index = 3, key = "status"),
                                     )
+                                    Spacer(Modifier.height(14.dp))
+                                    LevelCard(
+                                        tilt = state.tilt,
+                                        modifier = Modifier.staggeredAppear(index = 4, key = "level"),
+                                    )
                                 }
                             }
                         } else {
@@ -200,6 +205,11 @@ fun CompassScreen(
                                     onRetry = viewModel::retrySensors,
                                     onOpenCalibration = { showCalibration = true },
                                     modifier = Modifier.staggeredAppear(index = 3, key = "status"),
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                LevelCard(
+                                    tilt = state.tilt,
+                                    modifier = Modifier.staggeredAppear(index = 4, key = "level"),
                                 )
                                 Spacer(Modifier.height(28.dp))
                             }

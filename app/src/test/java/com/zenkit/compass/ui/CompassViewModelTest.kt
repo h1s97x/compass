@@ -16,6 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -423,5 +424,46 @@ class CompassViewModelTest {
 
         source.listener?.onAvailabilityChanged(SensorAvailability.NO_MAGNETOMETER)
         assertFalse(viewModel.uiState.value.magneticDisturbed)
+    }
+
+    @Test
+    fun reportsTiltFromAccelerometerAndKeepsLastOnInvalidInput() {
+        viewModel.onResume()
+        source.emitAzimuth(45f, pitchDegrees = 30f)
+        var tilt = viewModel.uiState.value.tilt
+        assertNotNull(tilt)
+        assertEquals(30f, tilt.pitchDegrees, 0.1f)
+        assertEquals(0f, tilt.rollDegrees, 0.1f)
+        assertFalse(tilt.isLevel)
+
+        source.emitRaw(accel = FloatArray(3), mag = simulatedReadings(0f).second)
+        tilt = viewModel.uiState.value.tilt
+        assertNotNull(tilt)
+        assertEquals(30f, tilt.pitchDegrees, 0.1f)
+
+        source.emitAzimuth(45f, pitchDegrees = 0f)
+        tilt = viewModel.uiState.value.tilt
+        assertNotNull(tilt)
+        assertTrue(tilt.isLevel)
+    }
+
+    @Test
+    fun tiltUpdatesWhileRotationVectorActiveAndClearsOnRetryOrUnavailable() {
+        viewModel.onResume()
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        source.emitAzimuth(0f, pitchDegrees = 12f, accuracy = AccuracyLevel.MEDIUM)
+        val state = viewModel.uiState.value
+        assertEquals(90, state.headingDegrees)
+        assertEquals(12f, state.tilt!!.pitchDegrees, 0.1f)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.NO_ACCELEROMETER)
+        assertNull(viewModel.uiState.value.tilt)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.READY)
+        source.emitAzimuth(0f, pitchDegrees = 20f)
+        assertEquals(20f, viewModel.uiState.value.tilt!!.pitchDegrees, 0.1f)
+
+        viewModel.retrySensors()
+        assertNull(viewModel.uiState.value.tilt)
     }
 }

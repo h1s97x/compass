@@ -67,4 +67,14 @@
     <string name="error_timeout_message">传感器已注册但在数秒内没有返回数据，请确认设备传感器正常后重试。</string>
     <string name="error_abnormal_title">传感器数据异常</string>
     <string name="error_abnormal_message">读数无效，请移开金属物体、磁吸保护壳或磁铁后重试。</string>
+
+    <!-- 水平仪 -->
+    <string name="level_card_title">水平仪</string>
+    <string name="level_hint">将手机平放，气泡居中即水平</string>
+    <string name="level_status_level">已水平</string>
+    <string name="level_status_tilted">未水平</string>
+    <string name="level_status_waiting">等待姿态</string>
+    <string name="level_pitch_label">前后</string>
+    <string name="level_roll_label">左右</string>
+    <string name="level_desc">水平仪，前后 %1$s，左右 %2$s，%3$s</string>
 </resources>

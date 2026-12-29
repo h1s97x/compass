@@ -13,6 +13,7 @@ import com.zenkit.compass.domain.MagneticDisturbanceDetector
 import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.domain.RotationVectorMath
 import com.zenkit.compass.domain.ThemeMode
+import com.zenkit.compass.domain.TiltMath
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
 import com.zenkit.compass.sensor.SensorAvailability
@@ -51,7 +52,9 @@ class CompassViewModel(
         invalidStreak = 0
         rotationVectorActive = false
         disturbanceDetector.reset()
-        _uiState.update { it.copy(timedOut = false, dataAbnormal = false, magneticDisturbed = false) }
+        _uiState.update {
+            it.copy(timedOut = false, dataAbnormal = false, magneticDisturbed = false, tilt = null)
+        }
         sensorSource.start()
     }
 
@@ -79,6 +82,7 @@ class CompassViewModel(
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
                 fieldStrengthMicroTesla = null,
                 magneticDisturbed = false,
+                tilt = null,
             )
         }
         if (resumed) {
@@ -96,6 +100,7 @@ class CompassViewModel(
                 timedOut = if (usable) state.timedOut else false,
                 dataAbnormal = if (usable) state.dataAbnormal else false,
                 magneticDisturbed = if (usable) state.magneticDisturbed else false,
+                tilt = if (usable) state.tilt else null,
             )
         }
     }
@@ -107,13 +112,15 @@ class CompassViewModel(
     ) {
         val magnitude = MagneticFieldMath.magnitudeMicroTesla(magnetometer)
         val disturbed = disturbanceDetector.update(magnitude)
+        val tilt = TiltMath.fromAccelerometer(accelerometer)
         if (rotationVectorActive) {
-            // 航向由旋转矢量驱动，这里只同步磁力计精度与磁场强度，避免叉积法覆盖融合结果。
+            // 航向由旋转矢量驱动，这里只同步磁力计精度、磁场强度与倾角，避免叉积法覆盖融合结果。
             _uiState.update { state ->
                 state.copy(
                     accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
+                    tilt = tilt ?: state.tilt,
                 )
             }
             return
@@ -126,6 +133,7 @@ class CompassViewModel(
                     accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
+                    tilt = tilt ?: state.tilt,
                     dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
                 )
             }
@@ -144,6 +152,7 @@ class CompassViewModel(
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
                 fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                 magneticDisturbed = disturbed,
+                tilt = tilt ?: state.tilt,
             )
         }
     }

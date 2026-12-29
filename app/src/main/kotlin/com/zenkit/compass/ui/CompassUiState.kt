@@ -4,6 +4,7 @@ import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassDirection
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.TiltReading
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.SensorAvailability
 
@@ -22,6 +23,8 @@ data class CompassUiState(
     val fieldStrengthMicroTesla: Float? = null,
     /** 磁场强度持续超出正常地磁范围（20–80 µT）时为 true。 */
     val magneticDisturbed: Boolean = false,
+    /** 最近一次由加速度计解算的前后 / 左右倾角，用于水平仪卡片。 */
+    val tilt: TiltReading? = null,
     val settings: CompassSettings = CompassSettings(),
 ) {
     /** 显示航向的连续角度 = 平滑后的磁北航向 + 真北修正偏移。 */
