@@ -26,7 +26,8 @@ class GeoFormatTest {
     fun secondsRoundingCarriesIntoMinutesAndDegrees() {
         assertEquals("13°0'0\"", GeoFormat.formatDms(12.9999999))
         assertEquals("37°29'0\"", GeoFormat.formatDms(37.0 + 28.0 / 60.0 + 59.9 / 3600.0))
-        assertEquals("0°59'59\"", GeoFormat.formatDms(59.999 / 3600.0))
+        assertEquals("0°1'0\"", GeoFormat.formatDms(59.999 / 3600.0))
+        assertEquals("0°59'59\"", GeoFormat.formatDms((59.0 * 60.0 + 59.4) / 3600.0))
     }
 
     @Test

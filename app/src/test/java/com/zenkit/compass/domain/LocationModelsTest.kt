@@ -69,7 +69,7 @@ class LocationModelsTest {
     @Test
     fun unknownProvidersRequireFinePermissionAndAreSorted() {
         assertEquals(
-            listOf("gps", "network", "fused", "indoor"),
+            listOf("gps", "network", "passive", "fused", "indoor"),
             LocationProviderSelector.selectProviders(
                 setOf("indoor", "fused", "passive", "network", "gps", " "),
                 fineGranted = true,
