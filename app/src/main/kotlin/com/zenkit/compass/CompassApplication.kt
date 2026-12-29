@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.data.SharedPreferencesSettingsStore
+import com.zenkit.compass.location.AndroidLocationSource
+import com.zenkit.compass.location.LocationSource
 import com.zenkit.compass.sensor.AndroidCompassSensorSource
 import com.zenkit.compass.sensor.CompassSensorSource
 
@@ -13,6 +15,8 @@ class AppContainer(context: Context) {
     val settingsStore: SettingsStore = SharedPreferencesSettingsStore(appContext)
 
     val sensorSource: CompassSensorSource = AndroidCompassSensorSource(appContext)
+
+    val locationSource: LocationSource = AndroidLocationSource(appContext)
 }
 
 class CompassApplication : Application() {
