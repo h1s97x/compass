@@ -46,6 +46,7 @@ class CompassViewModel(
             decimalYear = Wmm2025.currentDecimalYear(),
         )?.toFloat()
     },
+    private val clockMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : ViewModel(), CompassSensorSource.Listener, LocationSource.Listener {
 
     private val _uiState = MutableStateFlow(CompassUiState(settings = settingsStore.load()))
@@ -54,6 +55,7 @@ class CompassViewModel(
     private var invalidStreak = 0
     private var resumed = false
     private var rotationVectorActive = false
+    private var lastRotationVectorAtMillis = 0L
 
     init {
         sensorSource.listener = this
@@ -67,6 +69,7 @@ class CompassViewModel(
         smoother.reset()
         invalidStreak = 0
         rotationVectorActive = false
+        lastRotationVectorAtMillis = 0L
         disturbanceDetector.reset()
         _uiState.update { state ->
             state.copy(
@@ -146,6 +149,7 @@ class CompassViewModel(
         smoother.reset()
         invalidStreak = 0
         rotationVectorActive = false
+        lastRotationVectorAtMillis = 0L
         disturbanceDetector.reset()
         _uiState.update {
             it.copy(
@@ -189,6 +193,12 @@ class CompassViewModel(
         val magnitude = MagneticFieldMath.magnitudeMicroTesla(magnetometer)
         val disturbed = disturbanceDetector.update(magnitude)
         val tilt = TiltMath.fromAccelerometer(accelerometer)
+        if (rotationVectorActive &&
+            clockMillis() - lastRotationVectorAtMillis > ROTATION_VECTOR_TIMEOUT_MILLIS
+        ) {
+            // 旋转矢量长时间不再回调时退出融合模式，避免航向停在最后一次读数不再更新。
+            rotationVectorActive = false
+        }
         if (rotationVectorActive) {
             // 航向由旋转矢量驱动，这里只同步磁力计精度、磁场强度与倾角，避免叉积法覆盖融合结果。
             _uiState.update { state ->
@@ -249,6 +259,7 @@ class CompassViewModel(
             return
         }
         rotationVectorActive = true
+        lastRotationVectorAtMillis = clockMillis()
         invalidStreak = 0
         val smoothed = smoother.update(azimuth)
         _uiState.update { state ->
@@ -324,6 +335,9 @@ class CompassViewModel(
     companion object {
         /** 连续无效读数达到该次数后判定为「传感器数据异常」。 */
         const val INVALID_STREAK_LIMIT = 20
+
+        /** 旋转矢量持续无回调超过该时长后回退叉积法，避免航向冻结。 */
+        const val ROTATION_VECTOR_TIMEOUT_MILLIS = 1_000L
 
         fun factory(
             source: CompassSensorSource,

@@ -916,6 +916,43 @@ class CompassViewModelTest {
     }
 
     @Test
+    fun staleRotationVectorFallsBackToCrossProductUntilItRecovers() {
+        var now = 1_000L
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            clockMillis = { now },
+        )
+        vm.onResume()
+        sensor.emitRotationVector(quaternionAboutZ(-90f))
+        var state = vm.uiState.value
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+        assertEquals(90, state.headingDegrees)
+
+        // 未超过超时阈值：仍由旋转矢量驱动，不被叉积法覆盖。
+        now += CompassViewModel.ROTATION_VECTOR_TIMEOUT_MILLIS / 2
+        sensor.emitAzimuth(200f)
+        state = vm.uiState.value
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+        assertEquals(90, state.headingDegrees)
+
+        // 旋转矢量静默超时：叉积法重新接管航向。
+        now += CompassViewModel.ROTATION_VECTOR_TIMEOUT_MILLIS
+        sensor.emitAzimuth(200f)
+        state = vm.uiState.value
+        assertEquals(HeadingSource.ACCELEROMETER_MAGNETOMETER, state.headingSource)
+        assertEquals(200, state.headingDegrees)
+
+        // 旋转矢量恢复后立即重新接管。
+        sensor.emitRotationVector(quaternionAboutZ(-270f))
+        state = vm.uiState.value
+        assertEquals(HeadingSource.ROTATION_VECTOR, state.headingSource)
+        assertEquals(270, state.headingDegrees)
+    }
+
+    @Test
     fun locationCallbacksAfterPermissionMissingCallbackAreIgnored() {
         val location = FakeLocationSource()
         val sensor = FakeSensorSource()
