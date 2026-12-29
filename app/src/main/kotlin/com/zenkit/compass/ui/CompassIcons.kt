@@ -102,3 +102,39 @@ fun SensorOffIcon(
         )
     }
 }
+
+/** 警告三角形图标：用于磁干扰等环境异常提示。 */
+@Composable
+fun WarningIcon(
+    modifier: Modifier = Modifier,
+    tint: Color,
+) {
+    Canvas(modifier = modifier) {
+        val stroke = 2.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.50f, h * 0.14f)
+            lineTo(w * 0.92f, h * 0.84f)
+            lineTo(w * 0.08f, h * 0.84f)
+            close()
+        }
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.40f),
+            end = Offset(w * 0.50f, h * 0.60f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = tint,
+            radius = stroke * 0.62f,
+            center = Offset(w * 0.50f, h * 0.72f),
+        )
+    }
+}

@@ -49,6 +49,9 @@
     <string name="settings_appearance_section">外观</string>
     <string name="settings_theme_title">主题</string>
     <string name="settings_calibration_section">校准与精度</string>
+    <string name="settings_heading_source_title">方位来源</string>
+    <string name="settings_field_strength_title">磁场强度</string>
+    <string name="settings_field_strength_hint">正常地磁范围 20–80 µT</string>
     <string name="settings_accuracy_title">传感器精度</string>
     <string name="settings_calibration_guide_title">8 字校准指引</string>
     <string name="settings_calibration_guide_subtitle">查看校准方法并播放示意动画</string>
@@ -67,6 +70,8 @@
     <string name="error_timeout_message">传感器已注册但在数秒内没有返回数据，请确认设备传感器正常后重试。</string>
     <string name="error_abnormal_title">传感器数据异常</string>
     <string name="error_abnormal_message">读数无效，请移开金属物体、磁吸保护壳或磁铁后重试。</string>
+    <string name="interference_card_title">检测到磁干扰</string>
+    <string name="interference_card_message">当前磁场强度 %1$s，明显偏离正常地磁范围 20–80 µT。请远离磁铁、磁吸配件、音响或金属桌面后再读数。</string>
 
     <!-- 水平仪 -->
     <string name="level_card_title">水平仪</string>

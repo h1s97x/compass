@@ -44,13 +44,14 @@ import com.zenkit.compass.BuildConfig
 import com.zenkit.compass.R
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
+import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.ui.theme.CompassDesign
 import com.zenkit.compass.ui.theme.CompassPillShape
 
 /**
  * 设置面板（底部弹层，30dp 大圆角）：真北开关与可展开的磁偏角步进、三段式主题选择、
- * 当前精度与 8 字校准入口、关于说明。各分区首次打开时错峰淡入上移。
+ * 方位来源 / 磁场强度 / 当前精度与 8 字校准入口、关于说明。各分区首次打开时错峰淡入上移。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +164,17 @@ fun CompassSettingsSheet(
             ) {
                 SectionLabel(stringResource(R.string.settings_calibration_section))
                 CompassCard {
+                    SettingsRow(
+                        title = stringResource(R.string.settings_heading_source_title),
+                        value = state.headingSource.label,
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.settings_field_strength_title),
+                        subtitle = stringResource(R.string.settings_field_strength_hint),
+                        value = MagneticFieldMath.formatMicroTesla(state.fieldStrengthMicroTesla),
+                    )
+                    RowDivider()
                     SettingsRow(
                         title = stringResource(R.string.settings_accuracy_title),
                         value = state.accuracy.label,

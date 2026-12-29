@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.compass.R
 import com.zenkit.compass.domain.AzimuthMath
+import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.SensorAvailability
 import com.zenkit.compass.ui.theme.CompassDesign
@@ -66,8 +67,8 @@ private val CompassNumberStyle = TextStyle(
     letterSpacing = (-1.5).sp,
 )
 
-/** 主界面状态卡片类型：用于 AnimatedContent 在加载 / 精度 / 校准 / 异常之间平滑切换。 */
-private enum class StatusKind { TIMEOUT, ABNORMAL, CALIBRATION, WAITING, ACCURACY }
+/** 主界面状态卡片类型：用于 AnimatedContent 在加载 / 精度 / 校准 / 异常 / 干扰之间平滑切换。 */
+private enum class StatusKind { TIMEOUT, ABNORMAL, INTERFERENCE, CALIBRATION, WAITING, ACCURACY }
 
 /**
  * 指南针主界面（单页）：渐变画布上依次为顶部标题与设置入口、中央大罗盘、
@@ -407,6 +408,7 @@ private fun StatusArea(
     val kind = when {
         state.timedOut && !state.hasReading -> StatusKind.TIMEOUT
         state.dataAbnormal -> StatusKind.ABNORMAL
+        state.magneticDisturbed -> StatusKind.INTERFERENCE
         state.needsCalibration -> StatusKind.CALIBRATION
         !state.hasReading -> StatusKind.WAITING
         else -> StatusKind.ACCURACY
@@ -430,6 +432,9 @@ private fun StatusArea(
                 actionText = stringResource(R.string.action_retry),
                 onAction = onRetry,
             )
+            StatusKind.INTERFERENCE -> MagneticDisturbanceCard(
+                fieldStrengthMicroTesla = state.fieldStrengthMicroTesla,
+            )
             StatusKind.CALIBRATION -> CalibrationCard(
                 accuracy = state.accuracy,
                 onOpenCalibration = onOpenCalibration,
@@ -439,6 +444,49 @@ private fun StatusArea(
                 accuracy = state.accuracy,
                 onOpenCalibration = onOpenCalibration,
             )
+        }
+    }
+}
+
+@Composable
+private fun MagneticDisturbanceCard(fieldStrengthMicroTesla: Float?) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    val strengthText = MagneticFieldMath.formatMicroTesla(fieldStrengthMicroTesla)
+    CompassCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(palette.errorSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                WarningIcon(
+                    modifier = Modifier.size(22.dp),
+                    tint = colors.error,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.interference_card_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.error,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.interference_card_message, strengthText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = mutedContentColor(),
+                )
+            }
         }
     }
 }
