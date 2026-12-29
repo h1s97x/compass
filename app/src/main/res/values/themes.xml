@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ZenKitCompass" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.ZenKitCompass" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/compass_window_background</item>
+        <item name="android:colorBackground">@color/compass_window_background</item>
+    </style>
 </resources>
