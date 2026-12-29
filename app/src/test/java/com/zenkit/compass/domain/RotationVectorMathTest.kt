@@ -4,12 +4,14 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class RotationVectorMathTest {
 
     private fun assertAzimuth(expected: Float, vector: FloatArray, tolerance: Float = 0.1f) {
         val actual = RotationVectorMath.azimuthDegrees(vector)
+        assertNotNull(actual, "expected azimuth for ${vector.contentToString()}")
         assertEquals(expected, actual, tolerance, "azimuth mismatch for ${vector.contentToString()}")
     }
 
