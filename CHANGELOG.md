@@ -2,6 +2,13 @@
 
 本文件格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.0.1] - 2026-12-29
+
+### 变更
+
+- 套件统一发布：版本号统一为 `0.0.1`（`VERSION_NAME=0.0.1`，`VERSION_CODE=1`），与 ZenKit 其余 App 对齐。
+- 包名 / `applicationId` 未改动，功能与代码逻辑无变更。
+
 ## [0.2.0] - 2026-12-29
 
 ColorOS 风格视觉与动效升级（功能范围不变，新增真北快捷切换与横屏双栏布局），版本号 0.2.0，versionCode 2。
