@@ -7,13 +7,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
+import com.zenkit.compass.domain.GeoPoint
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.LocationPermissionStatus
+import com.zenkit.compass.domain.LocationStatus
 import com.zenkit.compass.domain.MagneticDisturbanceDetector
 import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.domain.RotationVectorMath
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.domain.TiltMath
+import com.zenkit.compass.domain.Wmm2025
+import com.zenkit.compass.location.LocationSource
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
 import com.zenkit.compass.sensor.SensorAvailability
@@ -23,15 +28,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * 指南针状态管理：接收传感器原始读数，完成融合、平滑、真北修正与异常判定，
- * 并持久化真北 / 磁偏角 / 主题设置。不直接引用 Android 类，便于 JVM 单测。
+ * 指南针状态管理：接收传感器原始读数，完成融合、平滑与异常判定；
+ * 同时接入本机定位，按离线 WMM2025 自动计算磁偏角并输出经纬度 / 海拔。
+ * 不直接引用 Android 类，便于 JVM 单测。
  */
 class CompassViewModel(
     private val sensorSource: CompassSensorSource,
     private val settingsStore: SettingsStore,
     private val smoother: HeadingSmoother = HeadingSmoother(),
     private val disturbanceDetector: MagneticDisturbanceDetector = MagneticDisturbanceDetector(),
-) : ViewModel(), CompassSensorSource.Listener {
+    private val locationSource: LocationSource? = null,
+    private val declinationCalculator: (GeoPoint) -> Float? = { point ->
+        Wmm2025.declinationDegrees(
+            latitude = point.latitude,
+            longitude = point.longitude,
+            altitudeMeters = point.altitudeMeters,
+            decimalYear = Wmm2025.currentDecimalYear(),
+        )?.toFloat()
+    },
+) : ViewModel(), CompassSensorSource.Listener, LocationSource.Listener {
 
     private val _uiState = MutableStateFlow(CompassUiState(settings = settingsStore.load()))
     val uiState: StateFlow<CompassUiState> = _uiState.asStateFlow()
@@ -42,9 +57,10 @@ class CompassViewModel(
 
     init {
         sensorSource.listener = this
+        locationSource?.listener = this
     }
 
-    /** 界面可见时调用：重置平滑器并启动传感器监听。 */
+    /** 界面可见时调用：重置平滑器并启动传感器监听；已授权定位时同时开始定位。 */
     fun onResume() {
         if (resumed) return
         resumed = true
@@ -52,17 +68,77 @@ class CompassViewModel(
         invalidStreak = 0
         rotationVectorActive = false
         disturbanceDetector.reset()
-        _uiState.update {
-            it.copy(timedOut = false, dataAbnormal = false, magneticDisturbed = false, tilt = null)
+        _uiState.update { state ->
+            state.copy(
+                timedOut = false,
+                dataAbnormal = false,
+                magneticDisturbed = false,
+                tilt = null,
+                locationStatus = when {
+                    !state.locationPermission.canLocate -> LocationStatus.IDLE
+                    state.location != null -> LocationStatus.AVAILABLE
+                    else -> LocationStatus.LOCATING
+                },
+            )
         }
         sensorSource.start()
+        if (_uiState.value.locationPermission.canLocate) {
+            locationSource?.start()
+        }
     }
 
-    /** 界面不可见时调用：注销监听以省电。 */
+    /** 界面不可见时调用：注销传感器与定位监听以省电。 */
     fun onPause() {
         if (!resumed) return
         resumed = false
         sensorSource.stop()
+        locationSource?.stop()
+        _uiState.update { state ->
+            if (state.location == null) state.copy(locationStatus = LocationStatus.IDLE) else state
+        }
+    }
+
+    /** Activity 根据系统授权状态与是否已请求 / 是否展示说明解析后同步给 ViewModel。 */
+    fun updateLocationPermission(status: LocationPermissionStatus) {
+        val previous = _uiState.value.locationPermission
+        _uiState.update { state ->
+            state.copy(
+                locationPermission = status,
+                location = if (status.canLocate) state.location else null,
+                declinationDegrees = if (status.canLocate) state.declinationDegrees else 0f,
+                locationStatus = when {
+                    !status.canLocate -> LocationStatus.IDLE
+                    state.location != null -> LocationStatus.AVAILABLE
+                    state.locationStatus == LocationStatus.AVAILABLE -> LocationStatus.LOCATING
+                    else -> state.locationStatus
+                },
+            )
+        }
+        if (!resumed) return
+        if (status.canLocate) {
+            if (!previous.canLocate) {
+                _uiState.update { state ->
+                    if (state.location == null) state.copy(locationStatus = LocationStatus.LOCATING) else state
+                }
+            }
+            if (previous == LocationPermissionStatus.GRANTED_COARSE &&
+                status == LocationPermissionStatus.GRANTED_FINE
+            ) {
+                // 从大致位置升级到精确位置：重启监听以重新注册 GPS provider。
+                locationSource?.stop()
+            }
+            locationSource?.start()
+        } else {
+            locationSource?.stop()
+        }
+    }
+
+    /** 定位失败提示上的「重试定位」：重新注册定位监听（仅界面可见且已授权时）。 */
+    fun retryLocation() {
+        if (!resumed || !_uiState.value.locationPermission.canLocate) return
+        _uiState.update { it.copy(locationStatus = LocationStatus.LOCATING) }
+        locationSource?.stop()
+        locationSource?.start()
     }
 
     /** 异常提示卡片上的「重试 / 重新检测」：清空读数并重新检测与注册传感器。 */
@@ -187,11 +263,35 @@ class CompassViewModel(
         _uiState.update { it.copy(timedOut = true) }
     }
 
-    fun setTrueNorth(enabled: Boolean) = updateSettings { it.withTrueNorth(enabled) }
+    override fun onLocation(point: GeoPoint) {
+        if (!point.isValid) return
+        val declination = declinationCalculator(point)?.takeIf { it.isFinite() } ?: 0f
+        _uiState.update { state ->
+            state.copy(
+                location = point,
+                locationStatus = LocationStatus.AVAILABLE,
+                declinationDegrees = declination,
+            )
+        }
+    }
 
-    fun setDeclination(degrees: Float) = updateSettings { it.withDeclination(degrees) }
+    override fun onLocationUnavailable() {
+        _uiState.update { state ->
+            if (state.location != null) state
+            else state.copy(locationStatus = LocationStatus.UNAVAILABLE)
+        }
+    }
 
-    fun adjustDeclination(deltaDegrees: Float) = updateSettings { it.adjustDeclination(deltaDegrees) }
+    override fun onLocationPermissionMissing() {
+        _uiState.update { state ->
+            state.copy(
+                locationPermission = LocationPermissionStatus.NOT_GRANTED,
+                location = null,
+                declinationDegrees = 0f,
+                locationStatus = LocationStatus.IDLE,
+            )
+        }
+    }
 
     fun setThemeMode(mode: ThemeMode) = updateSettings { it.withTheme(mode) }
 
@@ -206,6 +306,8 @@ class CompassViewModel(
     override fun onCleared() {
         sensorSource.stop()
         sensorSource.listener = null
+        locationSource?.stop()
+        locationSource?.listener = null
         super.onCleared()
     }
 
@@ -216,8 +318,9 @@ class CompassViewModel(
         fun factory(
             source: CompassSensorSource,
             store: SettingsStore,
+            locationSource: LocationSource? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CompassViewModel(source, store) }
+            initializer { CompassViewModel(source, store, locationSource = locationSource) }
         }
     }
 }

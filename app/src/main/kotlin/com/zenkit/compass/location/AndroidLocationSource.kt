@@ -28,8 +28,10 @@ class AndroidLocationSource(context: Context) : LocationSource {
     private var gpsLocation: GeoPoint? = null
     private var fallbackLocation: GeoPoint? = null
 
-    private val platformListener = PlatformLocationListener { location ->
-        handleLocation(location)
+    private val platformListener = object : PlatformLocationListener {
+        override fun onLocationChanged(location: Location) {
+            handleLocation(location)
+        }
     }
 
     override fun hasFinePermission(): Boolean =
@@ -47,17 +49,20 @@ class AndroidLocationSource(context: Context) : LocationSource {
         val fine = hasFinePermission()
         val coarse = hasCoarsePermission()
         if (!fine && !coarse) {
+            started = false
             listener?.onLocationPermissionMissing()
             return
         }
         val manager = locationManager
         if (manager == null) {
+            started = false
             listener?.onLocationUnavailable()
             return
         }
         val available = runCatching { manager.getProviders(true).toSet() }.getOrDefault(emptySet())
         val providers = LocationProviderSelector.selectProviders(available, fine, coarse)
         if (providers.isEmpty()) {
+            started = false
             listener?.onLocationUnavailable()
             return
         }
@@ -77,6 +82,7 @@ class AndroidLocationSource(context: Context) : LocationSource {
             if (requested) registered += 1
         }
         if (registered == 0) {
+            started = false
             listener?.onLocationUnavailable()
             return
         }

@@ -2,10 +2,14 @@ package com.zenkit.compass.ui
 
 import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.CompassSettings
+import com.zenkit.compass.domain.GeoPoint
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
+import com.zenkit.compass.domain.LocationPermissionStatus
+import com.zenkit.compass.domain.LocationStatus
 import com.zenkit.compass.domain.MagneticDisturbanceDetector
 import com.zenkit.compass.domain.ThemeMode
+import com.zenkit.compass.location.LocationSource
 import com.zenkit.compass.sensor.AccuracyLevel
 import com.zenkit.compass.sensor.CompassSensorSource
 import com.zenkit.compass.sensor.SensorAvailability
@@ -78,6 +82,38 @@ class CompassViewModelTest {
         }
     }
 
+    private class FakeLocationSource : LocationSource {
+        override var listener: LocationSource.Listener? = null
+        var startCount = 0
+        var stopCount = 0
+        var finePermission = false
+        var coarsePermission = false
+
+        override fun start() {
+            startCount += 1
+        }
+
+        override fun stop() {
+            stopCount += 1
+        }
+
+        override fun hasFinePermission(): Boolean = finePermission
+
+        override fun hasCoarsePermission(): Boolean = coarsePermission
+
+        fun emitLocation(point: GeoPoint) {
+            listener?.onLocation(point)
+        }
+
+        fun emitUnavailable() {
+            listener?.onLocationUnavailable()
+        }
+
+        fun emitPermissionMissing() {
+            listener?.onLocationPermissionMissing()
+        }
+    }
+
     private lateinit var source: FakeSensorSource
     private lateinit var store: FakeSettingsStore
     private lateinit var viewModel: CompassViewModel
@@ -93,16 +129,17 @@ class CompassViewModelTest {
 
     @Test
     fun initialStateLoadsPersistedSettingsAndRegistersListener() {
-        val persisted = CompassSettings(
-            trueNorthEnabled = true,
-            declinationDegrees = 5f,
-            themeMode = ThemeMode.DARK,
-        )
+        val persisted = CompassSettings(themeMode = ThemeMode.DARK)
         val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(persisted), passThroughSmoother())
         assertEquals(persisted, vm.uiState.value.settings)
         assertEquals(SensorAvailability.CHECKING, vm.uiState.value.availability)
         assertFalse(vm.uiState.value.hasReading)
-        assertEquals(5f, vm.uiState.value.displayHeading)
+        assertEquals(0f, vm.uiState.value.displayHeading)
+        assertNull(vm.uiState.value.location)
+        assertEquals(0f, vm.uiState.value.declinationDegrees)
+        assertEquals(LocationPermissionStatus.NOT_GRANTED, vm.uiState.value.locationPermission)
+        assertEquals(LocationStatus.IDLE, vm.uiState.value.locationStatus)
+        assertFalse(vm.uiState.value.locationGranted)
     }
 
     @Test
@@ -184,53 +221,6 @@ class CompassViewModelTest {
         assertEquals(363f, vm.uiState.value.unwrappedMagneticHeading)
         assertEquals(3, vm.uiState.value.headingDegrees)
         assertEquals("北", vm.uiState.value.direction.label)
-    }
-
-    @Test
-    fun trueNorthAddsDeclinationToDisplayedHeading() {
-        viewModel.onResume()
-        source.emitAzimuth(350f)
-        assertEquals(350, viewModel.uiState.value.headingDegrees)
-
-        viewModel.setDeclination(10f)
-        assertEquals(10f, viewModel.uiState.value.settings.declinationDegrees)
-        // 未开启真北时不修正
-        assertEquals(350, viewModel.uiState.value.headingDegrees)
-        assertEquals(0f, viewModel.uiState.value.settings.headingOffsetDegrees)
-
-        viewModel.setTrueNorth(true)
-        val state = viewModel.uiState.value
-        assertTrue(state.settings.trueNorthEnabled)
-        assertEquals(360f, state.displayHeading)
-        assertEquals(0f, state.normalizedHeading)
-        assertEquals(0, state.headingDegrees)
-        assertEquals("北", state.direction.label)
-        // 磁航向本身不变，仅显示角度叠加磁偏角。
-        assertEquals(350f, state.unwrappedMagneticHeading)
-        assertTrue(store.settings.trueNorthEnabled)
-        assertEquals(10f, store.settings.declinationDegrees)
-
-        viewModel.setTrueNorth(false)
-        assertEquals(350, viewModel.uiState.value.headingDegrees)
-    }
-
-    @Test
-    fun declinationAdjustmentIsClampedSteppedAndPersisted() {
-        repeat(100) { viewModel.adjustDeclination(0.5f) }
-        assertEquals(30f, viewModel.uiState.value.settings.declinationDegrees)
-        assertEquals(30f, store.settings.declinationDegrees)
-
-        val savesAtLimit = store.saveCount
-        viewModel.adjustDeclination(0.5f)
-        assertEquals(savesAtLimit, store.saveCount, "no-op adjustment should not write again")
-
-        viewModel.adjustDeclination(-0.5f)
-        assertEquals(29.5f, viewModel.uiState.value.settings.declinationDegrees)
-        assertEquals(29.5f, store.settings.declinationDegrees)
-
-        repeat(200) { viewModel.adjustDeclination(-0.5f) }
-        assertEquals(-30f, viewModel.uiState.value.settings.declinationDegrees)
-        assertEquals(-30f, store.settings.declinationDegrees)
     }
 
     @Test
@@ -465,5 +455,233 @@ class CompassViewModelTest {
 
         viewModel.retrySensors()
         assertNull(viewModel.uiState.value.tilt)
+    }
+
+    @Test
+    fun locationPermissionDrivesListeningLifecycleWithResumeAndPause() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        assertSame(vm, location.listener)
+
+        // 未授权时不启动定位；界面可见后才开始监听。
+        vm.onResume()
+        assertEquals(0, location.startCount)
+        assertEquals(LocationStatus.IDLE, vm.uiState.value.locationStatus)
+
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        assertEquals(1, location.startCount)
+        assertEquals(LocationStatus.LOCATING, vm.uiState.value.locationStatus)
+        assertTrue(vm.uiState.value.locationGranted)
+
+        vm.onPause()
+        assertEquals(1, location.stopCount)
+        assertEquals(LocationStatus.IDLE, vm.uiState.value.locationStatus)
+
+        vm.onResume()
+        assertEquals(2, location.startCount)
+        assertEquals(LocationStatus.LOCATING, vm.uiState.value.locationStatus)
+    }
+
+    @Test
+    fun coarseToFinePermissionUpgradeRestartsLocationForGps() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.onResume()
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_COARSE)
+        assertEquals(1, location.startCount)
+        assertEquals(0, location.stopCount)
+
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        assertEquals(1, location.stopCount)
+        assertEquals(2, location.startCount)
+        assertEquals(LocationPermissionStatus.GRANTED_FINE, vm.uiState.value.locationPermission)
+    }
+
+    @Test
+    fun permissionGrantedWhilePausedOnlyStartsAfterResume() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_COARSE)
+        assertEquals(0, location.startCount)
+
+        vm.onResume()
+        assertEquals(1, location.startCount)
+        assertEquals(LocationStatus.LOCATING, vm.uiState.value.locationStatus)
+    }
+
+    @Test
+    fun locationUpdateComputesAutoDeclinationForDisplayHeading() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { point -> if (point.altitudeMeters != null) 10f else 2f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        sensor.emitAzimuth(350f)
+        assertEquals(350f, vm.uiState.value.displayHeading)
+        assertEquals(350, vm.uiState.value.headingDegrees)
+
+        val point = GeoPoint(latitude = 37.4713889, longitude = 122.1308333, altitudeMeters = 25.8)
+        location.emitLocation(point)
+        val state = vm.uiState.value
+        assertEquals(point, state.location)
+        assertEquals(LocationStatus.AVAILABLE, state.locationStatus)
+        assertEquals(10f, state.declinationDegrees)
+        assertEquals(360f, state.displayHeading)
+        assertEquals(0f, state.normalizedHeading)
+        assertEquals(0, state.headingDegrees)
+        assertEquals("北", state.direction.label)
+        assertEquals(350f, state.unwrappedMagneticHeading)
+    }
+
+    @Test
+    fun coarseLocationWithoutAltitudeIsAvailableAndUsesCalculatorResult() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { -2f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_COARSE)
+        vm.onResume()
+        sensor.emitAzimuth(10f)
+        location.emitLocation(GeoPoint(39.9042, 116.4074, altitudeMeters = null))
+
+        val state = vm.uiState.value
+        assertEquals(LocationStatus.AVAILABLE, state.locationStatus)
+        assertNull(state.location?.altitudeMeters)
+        assertEquals(-2f, state.declinationDegrees)
+        assertEquals(8, state.headingDegrees)
+    }
+
+    @Test
+    fun invalidPointOrFailedDeclinationFallsBackSafely() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        var calls = 0
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = {
+                calls += 1
+                when (calls) {
+                    1 -> null
+                    2 -> Float.NaN
+                    else -> 5f
+                }
+            },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        sensor.emitAzimuth(350f)
+
+        location.emitLocation(GeoPoint(100.0, 0.0, 10.0))
+        assertNull(vm.uiState.value.location)
+        assertEquals(0, calls)
+
+        location.emitLocation(GeoPoint(30.0, 120.0, 10.0))
+        assertEquals(0f, vm.uiState.value.declinationDegrees)
+        assertEquals(LocationStatus.AVAILABLE, vm.uiState.value.locationStatus)
+
+        location.emitLocation(GeoPoint(30.0, 121.0, 10.0))
+        assertEquals(0f, vm.uiState.value.declinationDegrees)
+        assertEquals(350, vm.uiState.value.headingDegrees)
+
+        location.emitLocation(GeoPoint(30.0, 122.0, 10.0))
+        assertEquals(5f, vm.uiState.value.declinationDegrees)
+        assertEquals(355, vm.uiState.value.headingDegrees)
+    }
+
+    @Test
+    fun revokingPermissionClearsLocationDeclinationAndStopsListening() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 10f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        sensor.emitAzimuth(350f)
+        location.emitLocation(GeoPoint(37.47, 122.13, 25.8))
+        assertEquals(0, vm.uiState.value.headingDegrees)
+        assertTrue(vm.uiState.value.locationGranted)
+
+        vm.updateLocationPermission(LocationPermissionStatus.NOT_GRANTED)
+        val state = vm.uiState.value
+        assertEquals(1, location.stopCount)
+        assertFalse(state.locationGranted)
+        assertNull(state.location)
+        assertEquals(0f, state.declinationDegrees)
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+        assertEquals(350, state.headingDegrees)
+    }
+
+    @Test
+    fun unavailableAndMissingPermissionCallbacksUpdateStatus() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(sensor, FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        location.emitUnavailable()
+        assertEquals(LocationStatus.UNAVAILABLE, vm.uiState.value.locationStatus)
+
+        vm.retryLocation()
+        assertEquals(1, location.stopCount)
+        assertEquals(2, location.startCount)
+        assertEquals(LocationStatus.LOCATING, vm.uiState.value.locationStatus)
+
+        location.emitPermissionMissing()
+        val state = vm.uiState.value
+        assertEquals(LocationPermissionStatus.NOT_GRANTED, state.locationPermission)
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+        assertNull(state.location)
+        assertEquals(0f, state.declinationDegrees)
+    }
+
+    @Test
+    fun unavailableCallbackKeepsExistingLocation() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(sensor, FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        val point = GeoPoint(37.47, 122.13, 25.8)
+        location.emitLocation(point)
+        location.emitUnavailable()
+        assertEquals(LocationStatus.AVAILABLE, vm.uiState.value.locationStatus)
+        assertEquals(point, vm.uiState.value.location)
+    }
+
+    @Test
+    fun retryLocationRequiresResumedAndGranted() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.retryLocation()
+        assertEquals(0, location.startCount)
+        assertEquals(0, location.stopCount)
+
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.retryLocation()
+        assertEquals(0, location.startCount)
+
+        vm.onResume()
+        vm.retryLocation()
+        assertEquals(1, location.stopCount)
+        assertEquals(2, location.startCount)
     }
 }

@@ -41,13 +41,9 @@ object TiltMath {
         return TiltReading(pitchDegrees = pitch, rollDegrees = roll)
     }
 
-    /** 带符号一位小数角度文本，如 "+12.3°"、"-0.5°"、"0.0°"；非有限值返回 "—"。 */
-    fun formatSigned(degrees: Float): String {
-        if (!degrees.isFinite()) return "—"
-        val tenths = (degrees * 10f).roundToInt()
-        if (tenths == 0) return "0.0°"
-        val sign = if (tenths > 0) "+" else "-"
-        val absTenths = if (tenths < 0) -tenths else tenths
-        return "$sign${absTenths / 10}.${absTenths % 10}°"
+    /** 不带符号的整数角度文本，如 "30°"、"0°"；缺失或非有限值返回 "--"。 */
+    fun formatUnsigned(degrees: Float?): String {
+        if (degrees == null || !degrees.isFinite()) return "--"
+        return "${abs(degrees).roundToInt()}°"
     }
 }

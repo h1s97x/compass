@@ -79,14 +79,16 @@ class TiltMathTest {
     }
 
     @Test
-    fun signedAngleFormatting() {
-        assertEquals("+12.3°", TiltMath.formatSigned(12.34f))
-        assertEquals("-0.5°", TiltMath.formatSigned(-0.5f))
-        assertEquals("0.0°", TiltMath.formatSigned(0f))
-        assertEquals("0.0°", TiltMath.formatSigned(-0.04f))
-        assertEquals("+0.1°", TiltMath.formatSigned(0.06f))
-        assertEquals("-90.0°", TiltMath.formatSigned(-90f))
-        assertEquals("—", TiltMath.formatSigned(Float.NaN))
-        assertEquals("—", TiltMath.formatSigned(Float.POSITIVE_INFINITY))
+    fun unsignedAngleFormattingRoundsAndHidesSign() {
+        assertEquals("30°", TiltMath.formatUnsigned(30f))
+        assertEquals("30°", TiltMath.formatUnsigned(-30.2f))
+        assertEquals("12°", TiltMath.formatUnsigned(12.34f))
+        assertEquals("1°", TiltMath.formatUnsigned(-0.5f))
+        assertEquals("0°", TiltMath.formatUnsigned(0f))
+        assertEquals("0°", TiltMath.formatUnsigned(-0.04f))
+        assertEquals("90°", TiltMath.formatUnsigned(-90f))
+        assertEquals("--", TiltMath.formatUnsigned(null))
+        assertEquals("--", TiltMath.formatUnsigned(Float.NaN))
+        assertEquals("--", TiltMath.formatUnsigned(Float.POSITIVE_INFINITY))
     }
 }
