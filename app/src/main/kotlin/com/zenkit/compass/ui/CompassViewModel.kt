@@ -237,6 +237,10 @@ class CompassViewModel(
         val azimuth = RotationVectorMath.azimuthDegrees(rotationVector)
         if (azimuth == null) {
             invalidStreak += 1
+            if (rotationVectorActive && invalidStreak >= INVALID_STREAK_LIMIT) {
+                // 旋转矢量持续无效时退出融合模式，让加速度计 + 磁力计叉积法重新接管航向。
+                rotationVectorActive = false
+            }
             _uiState.update { state ->
                 state.copy(
                     dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
@@ -277,8 +281,12 @@ class CompassViewModel(
 
     override fun onLocationUnavailable() {
         _uiState.update { state ->
-            if (state.location != null) state
-            else state.copy(locationStatus = LocationStatus.UNAVAILABLE)
+            if (state.location != null) {
+                // 重试定位失败时仍保留上次有效坐标，状态回到「已获取」，避免一直停在「定位中」。
+                state.copy(locationStatus = LocationStatus.AVAILABLE)
+            } else {
+                state.copy(locationStatus = LocationStatus.UNAVAILABLE)
+            }
         }
     }
 

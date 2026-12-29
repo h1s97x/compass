@@ -684,4 +684,205 @@ class CompassViewModelTest {
         assertEquals(1, location.stopCount)
         assertEquals(2, location.startCount)
     }
+
+    @Test
+    fun retryLocationFailureWithCachedPointReturnsToAvailable() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 5f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        val point = GeoPoint(37.47, 122.13, 25.8)
+        location.emitLocation(point)
+        assertEquals(LocationStatus.AVAILABLE, vm.uiState.value.locationStatus)
+
+        vm.retryLocation()
+        assertEquals(LocationStatus.LOCATING, vm.uiState.value.locationStatus)
+        assertEquals(point, vm.uiState.value.location)
+
+        location.emitUnavailable()
+        val state = vm.uiState.value
+        assertEquals(LocationStatus.AVAILABLE, state.locationStatus)
+        assertEquals(point, state.location)
+        assertEquals(5f, state.declinationDegrees)
+    }
+
+    @Test
+    fun sustainedInvalidRotationVectorFallsBackToAccelMag() {
+        viewModel.onResume()
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        assertEquals(90, viewModel.uiState.value.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, viewModel.uiState.value.headingSource)
+
+        val invalid = floatArrayOf(Float.NaN, 0f, 0f, 1f)
+        repeat(CompassViewModel.INVALID_STREAK_LIMIT) { source.emitRotationVector(invalid) }
+        assertTrue(viewModel.uiState.value.dataAbnormal)
+
+        // 回退后加速度计 + 磁力计叉积法重新接管航向并清除异常提示。
+        source.emitAzimuth(45f)
+        val state = viewModel.uiState.value
+        assertEquals(HeadingSource.ACCELEROMETER_MAGNETOMETER, state.headingSource)
+        assertEquals(45, state.headingDegrees)
+        assertFalse(state.dataAbnormal)
+        assertTrue(state.hasReading)
+    }
+
+    @Test
+    fun briefInvalidRotationVectorKeepsFusionActive() {
+        viewModel.onResume()
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        val invalid = floatArrayOf(Float.NaN, 0f, 0f, 1f)
+        repeat(CompassViewModel.INVALID_STREAK_LIMIT - 1) { source.emitRotationVector(invalid) }
+        assertFalse(viewModel.uiState.value.dataAbnormal)
+
+        // 尚未达到回退阈值，叉积法读数不应覆盖融合航向。
+        source.emitAzimuth(45f)
+        assertEquals(90, viewModel.uiState.value.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, viewModel.uiState.value.headingSource)
+
+        source.emitRotationVector(quaternionAboutZ(-45f))
+        assertEquals(45, viewModel.uiState.value.headingDegrees)
+        assertEquals(HeadingSource.ROTATION_VECTOR, viewModel.uiState.value.headingSource)
+    }
+
+    @Test
+    fun resumeAfterPauseResetsTransientStateAndKeepsCachedLocation() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 5f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        val point = GeoPoint(37.47, 122.13, 25.8)
+        location.emitLocation(point)
+        sensor.emitAzimuth(350f, pitchDegrees = 12f, accuracy = AccuracyLevel.LOW)
+        assertEquals(355, vm.uiState.value.headingDegrees)
+        assertTrue(vm.uiState.value.needsCalibration)
+
+        val strongMag = floatArrayOf(0f, 100f, -40f)
+        repeat(MagneticDisturbanceDetector.DEFAULT_ENTER_STREAK) {
+            sensor.emitRaw(simulatedReadings(0f).first, strongMag)
+        }
+        assertTrue(vm.uiState.value.magneticDisturbed)
+
+        val zero = FloatArray(3)
+        repeat(CompassViewModel.INVALID_STREAK_LIMIT) { sensor.emitRaw(zero, zero) }
+        sensor.listener?.onDataTimeout()
+        assertTrue(vm.uiState.value.dataAbnormal)
+        assertTrue(vm.uiState.value.timedOut)
+
+        vm.onPause()
+        vm.onResume()
+        val state = vm.uiState.value
+        assertEquals(2, sensor.startCount)
+        assertEquals(1, sensor.stopCount)
+        assertEquals(2, location.startCount)
+        assertEquals(1, location.stopCount)
+        assertFalse(state.timedOut)
+        assertFalse(state.dataAbnormal)
+        assertFalse(state.magneticDisturbed)
+        assertNull(state.tilt)
+        assertEquals(point, state.location)
+        assertEquals(LocationStatus.AVAILABLE, state.locationStatus)
+        assertEquals(5f, state.declinationDegrees)
+        assertEquals(5, state.headingDegrees)
+    }
+
+    @Test
+    fun availabilityErrorClearsTransientStateAndReadyWaitsForFreshReading() {
+        viewModel.onResume()
+        source.emitAzimuth(120f, pitchDegrees = 15f, accuracy = AccuracyLevel.LOW)
+        assertTrue(viewModel.uiState.value.hasReading)
+        val strongMag = floatArrayOf(0f, 100f, -40f)
+        repeat(MagneticDisturbanceDetector.DEFAULT_ENTER_STREAK) {
+            source.emitRaw(simulatedReadings(0f).first, strongMag)
+        }
+        source.listener?.onDataTimeout()
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.NO_MAGNETOMETER)
+        var state = viewModel.uiState.value
+        assertEquals(SensorAvailability.NO_MAGNETOMETER, state.availability)
+        assertFalse(state.hasReading)
+        assertFalse(state.timedOut)
+        assertFalse(state.dataAbnormal)
+        assertFalse(state.magneticDisturbed)
+        assertNull(state.tilt)
+        assertTrue(state.availability.isError)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.READY)
+        state = viewModel.uiState.value
+        assertEquals(SensorAvailability.READY, state.availability)
+        assertFalse(state.hasReading)
+
+        source.emitAzimuth(60f)
+        state = viewModel.uiState.value
+        assertTrue(state.hasReading)
+        assertEquals(60, state.headingDegrees)
+    }
+
+    @Test
+    fun revokingPermissionWhilePausedClearsCachedLocationWithoutExtraStop() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 10f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        location.emitLocation(GeoPoint(37.47, 122.13, 25.8))
+        vm.onPause()
+        assertEquals(1, location.stopCount)
+
+        vm.updateLocationPermission(LocationPermissionStatus.PERMANENTLY_DENIED)
+        val state = vm.uiState.value
+        assertEquals(1, location.stopCount)
+        assertEquals(LocationPermissionStatus.PERMANENTLY_DENIED, state.locationPermission)
+        assertFalse(state.locationGranted)
+        assertNull(state.location)
+        assertEquals(0f, state.declinationDegrees)
+        assertEquals(LocationStatus.IDLE, state.locationStatus)
+    }
+
+    @Test
+    fun retrySensorsKeepsLocationAndDeclination() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { 5f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        val point = GeoPoint(37.47, 122.13, 25.8)
+        location.emitLocation(point)
+        sensor.emitAzimuth(350f)
+
+        vm.retrySensors()
+        val state = vm.uiState.value
+        assertFalse(state.hasReading)
+        assertEquals(0f, state.unwrappedMagneticHeading)
+        assertEquals(5f, state.displayHeading)
+        assertEquals(point, state.location)
+        assertEquals(LocationStatus.AVAILABLE, state.locationStatus)
+        assertEquals(LocationPermissionStatus.GRANTED_FINE, state.locationPermission)
+        assertEquals(5f, state.declinationDegrees)
+    }
 }
