@@ -131,7 +131,7 @@ class CompassViewModelTest {
 
     @Test
     fun initialStateLoadsPersistedSettingsAndRegistersListener() {
-        val persisted = CompassSettings(themeMode = ThemeMode.DARK)
+        val persisted = CompassSettings(themeMode = ThemeMode.DARK, hapticsEnabled = false)
         val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(persisted), passThroughSmoother())
         assertEquals(persisted, vm.uiState.value.settings)
         assertEquals(SensorAvailability.CHECKING, vm.uiState.value.availability)

@@ -38,6 +38,20 @@ data class CalibrationProgress(
     }
 }
 
+/**
+ * 合并 ViewModel 记录的精度历史与本次弹层会话历史，仅去掉相邻重复项，
+ * 供校准弹层展示「精度记录：低 → 中 → 高」。
+ */
+fun mergeAccuracyHistory(vararg histories: List<AccuracyLevel>): List<AccuracyLevel> {
+    val merged = mutableListOf<AccuracyLevel>()
+    for (history in histories) {
+        for (level in history) {
+            if (merged.lastOrNull() != level) merged += level
+        }
+    }
+    return merged
+}
+
 enum class CalibrationStepState {
     PENDING,
     ACTIVE,

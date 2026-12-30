@@ -82,6 +82,28 @@ class CalibrationGuideTest {
     }
 
     @Test
+    fun mergeAccuracyHistoryDedupesAdjacentAcrossLists() {
+        assertEquals(
+            listOf(
+                AccuracyLevel.UNKNOWN,
+                AccuracyLevel.LOW,
+                AccuracyLevel.MEDIUM,
+                AccuracyLevel.HIGH,
+            ),
+            mergeAccuracyHistory(
+                listOf(AccuracyLevel.UNKNOWN, AccuracyLevel.LOW, AccuracyLevel.MEDIUM),
+                listOf(AccuracyLevel.MEDIUM, AccuracyLevel.MEDIUM, AccuracyLevel.HIGH),
+            ),
+        )
+        assertEquals(emptyList(), mergeAccuracyHistory())
+        assertEquals(emptyList(), mergeAccuracyHistory(emptyList(), emptyList()))
+        assertEquals(
+            listOf(AccuracyLevel.HIGH),
+            mergeAccuracyHistory(emptyList(), listOf(AccuracyLevel.HIGH), emptyList()),
+        )
+    }
+
+    @Test
     fun accuracyRankOrdersLevels() {
         assertTrue(
             CalibrationTracker.accuracyRank(AccuracyLevel.UNKNOWN) <

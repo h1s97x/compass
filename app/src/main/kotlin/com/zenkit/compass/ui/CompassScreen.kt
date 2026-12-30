@@ -64,12 +64,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.compass.R
-import com.zenkit.compass.domain.AltitudeKind
 import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.GeoFormat
-import com.zenkit.compass.domain.LocationPermissionStatus
-import com.zenkit.compass.domain.LocationStatus
 import com.zenkit.compass.domain.TiltMath
 import com.zenkit.compass.sensor.SensorAvailability
 import com.zenkit.compass.ui.theme.CompassDesign
@@ -903,7 +900,7 @@ private fun LocationPanel(
         LocationDivider()
         LocationRow(
             label = stringResource(
-                if (location != null && location.hasAltitude && location.altitudeKind == AltitudeKind.ELLIPSOID) {
+                if (LocationHintResolver.usesEllipsoidAltitudeLabel(state)) {
                     R.string.location_ellipsoid_altitude_label
                 } else {
                     R.string.location_altitude_label
@@ -965,40 +962,35 @@ private fun LocationHint(
     onLocationPermissionAction: () -> Unit,
     onRetryLocation: () -> Unit,
 ) {
-    val location = state.location
-    when (state.locationPermission) {
-        LocationPermissionStatus.NOT_GRANTED -> HintBlock(
+    when (LocationHintResolver.resolve(state)) {
+        LocationHintKind.PERMISSION_REQUIRED -> HintBlock(
             message = stringResource(R.string.location_permission_hint),
             buttonText = stringResource(R.string.location_permission_button),
             onButtonClick = onLocationPermissionAction,
         )
-        LocationPermissionStatus.PERMANENTLY_DENIED -> HintBlock(
+        LocationHintKind.PERMISSION_DENIED -> HintBlock(
             message = stringResource(R.string.location_permission_denied_hint),
             buttonText = stringResource(R.string.location_permission_button),
             onButtonClick = onLocationPermissionAction,
         )
-        LocationPermissionStatus.GRANTED_FINE,
-        LocationPermissionStatus.GRANTED_COARSE,
-        -> when {
-            location != null && !location.hasAltitude -> HintBlock(
-                message = stringResource(R.string.location_altitude_missing_hint),
-            )
-            location != null && location.altitudeKind == AltitudeKind.ELLIPSOID -> HintBlock(
-                message = stringResource(R.string.location_altitude_ellipsoid_hint),
-            )
-            location != null -> HintBlock(
-                message = stringResource(R.string.location_altitude_orthometric_hint),
-            )
-            state.locationStatus == LocationStatus.LOCATING -> HintBlock(
-                message = stringResource(R.string.location_locating_hint),
-            )
-            state.locationStatus == LocationStatus.UNAVAILABLE -> HintBlock(
-                message = stringResource(R.string.location_unavailable_hint),
-                buttonText = stringResource(R.string.location_retry_button),
-                onButtonClick = onRetryLocation,
-            )
-            else -> Unit
-        }
+        LocationHintKind.ALTITUDE_MISSING -> HintBlock(
+            message = stringResource(R.string.location_altitude_missing_hint),
+        )
+        LocationHintKind.ALTITUDE_ELLIPSOID -> HintBlock(
+            message = stringResource(R.string.location_altitude_ellipsoid_hint),
+        )
+        LocationHintKind.ALTITUDE_ORTHOMETRIC -> HintBlock(
+            message = stringResource(R.string.location_altitude_orthometric_hint),
+        )
+        LocationHintKind.LOCATING -> HintBlock(
+            message = stringResource(R.string.location_locating_hint),
+        )
+        LocationHintKind.UNAVAILABLE -> HintBlock(
+            message = stringResource(R.string.location_unavailable_hint),
+            buttonText = stringResource(R.string.location_retry_button),
+            onButtonClick = onRetryLocation,
+        )
+        LocationHintKind.NONE -> Unit
     }
 }
 

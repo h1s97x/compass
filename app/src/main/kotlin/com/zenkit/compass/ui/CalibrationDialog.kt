@@ -57,11 +57,7 @@ fun CalibrationDialog(
     val tracker = remember { CalibrationTracker(initialAccuracy = accuracy, initialDisturbed = magneticDisturbed) }
     val progress = remember(accuracy, magneticDisturbed) { tracker.update(accuracy, magneticDisturbed) }
     val displayedHistory = remember(accuracyHistory, progress.accuracyHistory) {
-        val merged = mutableListOf<AccuracyLevel>()
-        for (level in accuracyHistory + progress.accuracyHistory) {
-            if (merged.lastOrNull() != level) merged += level
-        }
-        merged
+        mergeAccuracyHistory(accuracyHistory, progress.accuracyHistory)
     }
 
     AlertDialog(
