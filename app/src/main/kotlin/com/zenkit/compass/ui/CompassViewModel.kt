@@ -166,6 +166,7 @@ class CompassViewModel(
                 dataAbnormal = false,
                 unwrappedMagneticHeading = 0f,
                 accuracy = AccuracyLevel.UNKNOWN,
+                accuracyHistory = emptyList(),
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
                 fieldStrengthMicroTesla = null,
                 magneticDisturbed = false,
@@ -214,10 +215,9 @@ class CompassViewModel(
             // 航向由旋转矢量驱动，这里只同步磁力计精度、磁场强度与倾角，避免叉积法覆盖融合结果。
             _uiState.update { state ->
                 state.copy(
-                    accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
-                ).withTilt(tilt)
+                ).withAccuracy(accuracy).withTilt(tilt)
             }
             return
         }
@@ -226,11 +226,10 @@ class CompassViewModel(
             invalidStreak += 1
             _uiState.update { state ->
                 state.copy(
-                    accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
                     dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
-                ).withTilt(tilt)
+                ).withAccuracy(accuracy).withTilt(tilt)
             }
             return
         }
@@ -243,11 +242,10 @@ class CompassViewModel(
                 timedOut = false,
                 dataAbnormal = false,
                 unwrappedMagneticHeading = smoothed,
-                accuracy = accuracy,
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
                 fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                 magneticDisturbed = disturbed,
-            ).withTilt(tilt).withLockAlignment()
+            ).withAccuracy(accuracy).withTilt(tilt).withLockAlignment()
         }
     }
 
@@ -369,6 +367,16 @@ class CompassViewModel(
         )
     }
 
+    private fun CompassUiState.withAccuracy(level: AccuracyLevel): CompassUiState {
+        val nextHistory = if (accuracyHistory.lastOrNull() == level) {
+            accuracyHistory
+        } else {
+            (accuracyHistory + level).takeLast(ACCURACY_HISTORY_LIMIT)
+        }
+        if (accuracy == level && nextHistory == accuracyHistory) return this
+        return copy(accuracy = level, accuracyHistory = nextHistory)
+    }
+
     private fun updateSettings(transform: (CompassSettings) -> CompassSettings) {
         val current = _uiState.value.settings
         val next = transform(current)
@@ -391,6 +399,9 @@ class CompassViewModel(
 
         /** 旋转矢量持续无回调超过该时长后回退叉积法，避免航向冻结。 */
         const val ROTATION_VECTOR_TIMEOUT_MILLIS = 1_000L
+
+        /** 精度历史最多保留的最近变化条数。 */
+        const val ACCURACY_HISTORY_LIMIT = 12
 
         fun factory(
             source: CompassSensorSource,

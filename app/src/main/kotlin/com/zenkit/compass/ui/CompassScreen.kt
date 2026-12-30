@@ -208,6 +208,7 @@ fun CompassScreen(
         CalibrationDialog(
             accuracy = state.accuracy,
             magneticDisturbed = state.magneticDisturbed,
+            accuracyHistory = state.accuracyHistory,
             onDismiss = { showCalibration = false },
         )
     }

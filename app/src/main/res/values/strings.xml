@@ -62,6 +62,12 @@
     <string name="calibration_anim_desc">8 字校准示意动画</string>
     <string name="calibration_current_accuracy">当前精度：%1$s</string>
     <string name="calibration_disturbed_hint">检测到磁场干扰：请先远离磁铁、磁吸配件或金属物体，再按以下步骤校准。</string>
+    <string name="calibration_recovered_title">校准完成</string>
+    <string name="calibration_recovered_message">精度已从「%1$s」提升至「%2$s」，可继续使用指南针。</string>
+    <string name="calibration_history_format">精度记录：%1$s</string>
+    <string name="calibration_step_active">当前步骤</string>
+    <string name="calibration_step_done">已完成</string>
+    <string name="calibration_step_pending">未开始</string>
 
     <!-- 设置 -->
     <string name="settings_title">设置</string>

@@ -330,6 +330,38 @@ class CompassViewModelTest {
     }
 
     @Test
+    fun accuracyHistoryDedupesAcrossBranchesCapsAndResetsOnRetry() {
+        viewModel.onResume()
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.HIGH)
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.HIGH)
+        assertEquals(listOf(AccuracyLevel.HIGH), viewModel.uiState.value.accuracyHistory)
+
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.MEDIUM)
+        assertEquals(
+            listOf(AccuracyLevel.HIGH, AccuracyLevel.MEDIUM),
+            viewModel.uiState.value.accuracyHistory,
+        )
+
+        source.emitRotationVector(quaternionAboutZ(-90f))
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.LOW)
+        source.emitAzimuth(0f, accuracy = AccuracyLevel.LOW)
+        assertEquals(
+            listOf(AccuracyLevel.HIGH, AccuracyLevel.MEDIUM, AccuracyLevel.LOW),
+            viewModel.uiState.value.accuracyHistory,
+        )
+
+        repeat(CompassViewModel.ACCURACY_HISTORY_LIMIT + 4) { index ->
+            source.emitAzimuth(0f, accuracy = if (index % 2 == 0) AccuracyLevel.MEDIUM else AccuracyLevel.LOW)
+        }
+        val history = viewModel.uiState.value.accuracyHistory
+        assertEquals(CompassViewModel.ACCURACY_HISTORY_LIMIT, history.size)
+        assertEquals(AccuracyLevel.LOW, history.last())
+
+        viewModel.retrySensors()
+        assertTrue(viewModel.uiState.value.accuracyHistory.isEmpty())
+    }
+
+    @Test
     fun invalidRotationVectorFlagsAbnormalAndValidOneRecovers() {
         viewModel.onResume()
         val invalid = floatArrayOf(Float.NaN, 0f, 0f, 1f)

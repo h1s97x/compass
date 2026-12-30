@@ -22,6 +22,8 @@ data class CompassUiState(
     /** 磁北原始航向经平滑后的连续角度（可能超出 0–360，用于表盘平滑旋转）。 */
     val unwrappedMagneticHeading: Float = 0f,
     val accuracy: AccuracyLevel = AccuracyLevel.UNKNOWN,
+    /** 最近若干次磁力计精度变化记录（按变化顺序，用于校准弹层进度与诊断）。 */
+    val accuracyHistory: List<AccuracyLevel> = emptyList(),
     /** 当前航向解算来源：系统旋转矢量融合优先，缺失时回退加速度计 + 磁力计。 */
     val headingSource: HeadingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
     /** 最近一次有效磁场强度（µT），用于诊断与磁干扰判定。 */
