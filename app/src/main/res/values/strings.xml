@@ -82,6 +82,8 @@
     <string name="settings_privacy_body">经纬度与海拔均在本机计算，不联网、不向第三方共享。应用未申请网络权限，没有第三方 SDK、广告或统计。磁偏角由内置 WMM2025 离线模型按当前定位自动计算，无需手动设置。</string>
     <string name="settings_appearance_section">外观</string>
     <string name="settings_theme_title">主题</string>
+    <string name="settings_haptics_title">触感反馈</string>
+    <string name="settings_haptics_subtitle">点击按钮、切换标签以及方向锁定 / 水平仪对准时提供轻微振动</string>
     <string name="settings_support_section">校准与诊断</string>
     <string name="settings_calibration_guide_title">8 字校准指引</string>
     <string name="settings_calibration_guide_subtitle">精度偏低时，手持手机缓慢画「8」字即可</string>

@@ -36,6 +36,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -161,6 +162,7 @@ fun PillButton(
     }
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(38.dp)
             .graphicsLayer {
                 scaleX = scale
@@ -222,6 +224,7 @@ fun CompassSegmentedSwitch(
     val index = selectedIndex.coerceIn(0, count - 1)
     BoxWithConstraints(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(height)
             .clip(CompassPillShape)
             .background(palette.segmentTrack)

@@ -18,16 +18,19 @@ class SharedPreferencesSettingsStore(context: Context) : SettingsStore {
 
     override fun load(): CompassSettings = CompassSettings(
         themeMode = ThemeMode.fromName(prefs.getString(KEY_THEME, ThemeMode.SYSTEM.name)),
+        hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true),
     )
 
     override fun save(settings: CompassSettings) {
         prefs.edit()
             .putString(KEY_THEME, settings.themeMode.name)
+            .putBoolean(KEY_HAPTICS, settings.hapticsEnabled)
             .apply()
     }
 
     private companion object {
         const val PREFS_NAME = "zenkit_compass"
         const val KEY_THEME = "theme_mode"
+        const val KEY_HAPTICS = "haptics_enabled"
     }
 }

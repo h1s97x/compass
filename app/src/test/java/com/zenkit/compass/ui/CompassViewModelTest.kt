@@ -239,6 +239,21 @@ class CompassViewModelTest {
     }
 
     @Test
+    fun hapticsTogglePersistsAndSkipsRedundantSaves() {
+        assertTrue(viewModel.uiState.value.settings.hapticsEnabled)
+        viewModel.setHapticsEnabled(false)
+        assertFalse(viewModel.uiState.value.settings.hapticsEnabled)
+        assertFalse(store.settings.hapticsEnabled)
+        val saves = store.saveCount
+        viewModel.setHapticsEnabled(false)
+        assertEquals(saves, store.saveCount)
+
+        viewModel.setHapticsEnabled(true)
+        assertTrue(store.settings.hapticsEnabled)
+        assertEquals(ThemeMode.SYSTEM, store.settings.themeMode)
+    }
+
+    @Test
     fun consecutiveInvalidReadingsFlagAbnormalAndValidReadingRecovers() {
         viewModel.onResume()
         val zero = FloatArray(3)

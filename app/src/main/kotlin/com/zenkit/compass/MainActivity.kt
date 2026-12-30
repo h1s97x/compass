@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import com.zenkit.compass.domain.LocationPermissions
 import com.zenkit.compass.domain.LocationStatus
 import com.zenkit.compass.ui.CompassScreen
 import com.zenkit.compass.ui.CompassViewModel
+import com.zenkit.compass.ui.LocalCompassHapticsEnabled
 import com.zenkit.compass.ui.theme.CompassTheme
 import com.zenkit.compass.ui.theme.resolveDarkTheme
 
@@ -66,14 +68,16 @@ class MainActivity : ComponentActivity() {
             val darkTheme = resolveDarkTheme(state.settings.themeMode)
             CompassTheme(darkTheme = darkTheme) {
                 SystemBarStyleEffect(darkTheme)
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    CompassScreen(
-                        viewModel = viewModel,
-                        onLocationPermissionAction = ::handleLocationPermissionAction,
-                    )
+                CompositionLocalProvider(LocalCompassHapticsEnabled provides state.settings.hapticsEnabled) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        CompassScreen(
+                            viewModel = viewModel,
+                            onLocationPermissionAction = ::handleLocationPermissionAction,
+                        )
+                    }
                 }
             }
         }

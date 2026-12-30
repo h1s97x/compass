@@ -6,9 +6,18 @@ import kotlin.test.assertEquals
 class CompassSettingsTest {
 
     @Test
-    fun defaultsUseSystemThemeOnly() {
+    fun defaultsUseSystemThemeAndHapticsEnabled() {
         val settings = CompassSettings()
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
+        assertEquals(true, settings.hapticsEnabled)
+    }
+
+    @Test
+    fun withHapticsTogglesWithoutChangingTheme() {
+        val updated = CompassSettings(themeMode = ThemeMode.DARK).withHaptics(false)
+        assertEquals(ThemeMode.DARK, updated.themeMode)
+        assertEquals(false, updated.hapticsEnabled)
+        assertEquals(true, updated.withHaptics(true).hapticsEnabled)
     }
 
     @Test

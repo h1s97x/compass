@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,11 +52,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -188,6 +193,7 @@ fun CompassScreen(
             onDismiss = { showSettings = false },
             onLocationPermissionAction = onLocationPermissionAction,
             onThemeModeChange = viewModel::setThemeMode,
+            onHapticsEnabledChange = viewModel::setHapticsEnabled,
             onOpenCalibration = {
                 showSettings = false
                 showCalibration = true
@@ -244,7 +250,8 @@ private fun HomeHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .heightIn(min = 52.dp)
+                .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -257,8 +264,8 @@ private fun HomeHeader(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             GearButton(
                 onClick = onOpenSettings,
@@ -322,7 +329,8 @@ private fun SensorStatusPill(
         modifier = modifier
             .clip(CompassPillShape)
             .background(container)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -365,7 +373,7 @@ private fun AccuracyNoticeBanner(
     } else {
         R.string.accuracy_notice_recovered_message
     }
-    CompassCard(modifier = modifier) {
+    CompassCard(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -408,7 +416,7 @@ private fun GearButton(
     val description = stringResource(R.string.compass_settings)
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -594,6 +602,13 @@ private fun CompassDialBlock(
     val aimSuffix = if (state.aimModeUpright) stringResource(R.string.aim_mode_desc_suffix) else ""
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberCompassHaptics()
+    val aligned = lock?.aligned == true
+    val alignmentTracker = remember(lock != null) {
+        AlignmentHapticTracker().also { it.onAligned(lock?.aligned == true) }
+    }
+    LaunchedEffect(aligned) {
+        if (alignmentTracker.onAligned(aligned)) haptics(CompassHaptic.CLICK)
+    }
     Box(
         modifier = modifier
             .size(dialSize)
@@ -631,7 +646,8 @@ private fun AimModeBadge(modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(CompassPillShape)
             .background(palette.accentSoft)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -834,6 +850,7 @@ private fun CalibrationPrompt(
     val haptics = rememberCompassHaptics()
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -911,7 +928,8 @@ private fun LocationRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 11.dp),
+            .padding(horizontal = 8.dp, vertical = 11.dp)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1060,6 +1078,7 @@ private fun LevelPage(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
                             .padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -1102,6 +1121,12 @@ private fun LevelDialBlock(
     val horizontalText = TiltMath.formatUnsigned(state.tilt?.rollDegrees)
     val verticalText = TiltMath.formatUnsigned(state.tilt?.pitchDegrees)
     val description = stringResource(R.string.level_desc, horizontalText, verticalText)
+    val haptics = rememberCompassHaptics()
+    val aligned = state.tilt?.isLevel == true
+    val alignmentTracker = remember { AlignmentHapticTracker() }
+    LaunchedEffect(aligned) {
+        if (alignmentTracker.onAligned(aligned)) haptics(CompassHaptic.CLICK)
+    }
     Box(
         modifier = modifier.size(dialSize),
         contentAlignment = Alignment.Center,

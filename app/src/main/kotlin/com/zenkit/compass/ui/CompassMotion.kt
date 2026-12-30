@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -31,11 +32,17 @@ object CompassMotion {
 
 enum class CompassHaptic { TICK, CLICK }
 
-/** 轻量触感反馈：TICK 用于选择切换、CLICK 用于普通点击。 */
+/** 是否启用触感反馈（来自设置项，默认开启）。 */
+val LocalCompassHapticsEnabled = staticCompositionLocalOf { true }
+
+/** 轻量触感反馈：TICK 用于选择切换、CLICK 用于普通点击与对齐提示；关闭时静默忽略。 */
 @Composable
 fun rememberCompassHaptics(): (CompassHaptic) -> Unit {
     val view = LocalView.current
-    return remember(view) { { kind -> view.performCompassHaptic(kind) } }
+    val enabled = LocalCompassHapticsEnabled.current
+    return remember(view, enabled) {
+        { kind -> if (enabled) view.performCompassHaptic(kind) }
+    }
 }
 
 private fun View.performCompassHaptic(kind: CompassHaptic) {

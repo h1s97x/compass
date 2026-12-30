@@ -351,6 +351,8 @@ class CompassViewModel(
 
     fun setThemeMode(mode: ThemeMode) = updateSettings { it.withTheme(mode) }
 
+    fun setHapticsEnabled(enabled: Boolean) = updateSettings { it.withHaptics(enabled) }
+
     /** 航向或磁偏角变化后同步方向锁定的对准状态（带进入 / 退出回差）。 */
     private fun CompassUiState.withLockAlignment(): CompassUiState {
         val lock = lockState ?: return this
