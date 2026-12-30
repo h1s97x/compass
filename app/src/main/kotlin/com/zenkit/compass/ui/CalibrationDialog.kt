@@ -35,6 +35,7 @@ import com.zenkit.compass.ui.theme.CompassSmallShape
 fun CalibrationDialog(
     accuracy: AccuracyLevel,
     onDismiss: () -> Unit,
+    magneticDisturbed: Boolean = false,
 ) {
     val palette = CompassDesign.palette
     val colors = MaterialTheme.colorScheme
@@ -72,6 +73,19 @@ fun CalibrationDialog(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
+                if (magneticDisturbed) {
+                    Text(
+                        text = stringResource(R.string.calibration_disturbed_hint),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CompassSmallShape)
+                            .background(palette.errorSoft)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 CalibrationStep(index = 1, text = stringResource(R.string.calibration_step_1))
                 CalibrationStep(index = 2, text = stringResource(R.string.calibration_step_2))
                 CalibrationStep(index = 3, text = stringResource(R.string.calibration_step_3))

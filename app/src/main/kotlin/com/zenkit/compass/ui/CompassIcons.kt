@@ -133,6 +133,40 @@ fun LevelTabIcon(
     }
 }
 
+/** 磁干扰 / 注意提示图标：圆角警示三角 + 感叹号。 */
+@Composable
+fun WarningTriangleIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.error,
+) {
+    Canvas(modifier = modifier) {
+        val stroke = 1.7.dp.toPx()
+        val triangle = Path().apply {
+            moveTo(size.width * 0.50f, size.height * 0.14f)
+            lineTo(size.width * 0.92f, size.height * 0.84f)
+            lineTo(size.width * 0.08f, size.height * 0.84f)
+            close()
+        }
+        drawPath(
+            path = triangle,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.50f, size.height * 0.38f),
+            end = Offset(size.width * 0.50f, size.height * 0.58f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = tint,
+            radius = stroke * 0.55f,
+            center = Offset(size.width * 0.50f, size.height * 0.70f),
+        )
+    }
+}
+
 /** 传感器不可用 / 数据异常图标：圆环 + 斜杠。 */
 @Composable
 fun SensorOffIcon(

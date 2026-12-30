@@ -164,6 +164,7 @@ fun CompassScreen(
     if (showCalibration) {
         CalibrationDialog(
             accuracy = state.accuracy,
+            magneticDisturbed = state.magneticDisturbed,
             onDismiss = { showCalibration = false },
         )
     }
@@ -378,28 +379,32 @@ private fun CompassStatusHints(
     onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        state.dataAbnormal -> ErrorCard(
+    when (CompassHintResolver.resolve(state)) {
+        CompassHint.DATA_ABNORMAL -> ErrorCard(
             title = stringResource(R.string.error_abnormal_title),
             message = stringResource(R.string.error_abnormal_message),
             actionText = stringResource(R.string.action_retry),
             onAction = onRetrySensors,
             modifier = modifier,
         )
-        state.timedOut && !state.hasReading -> ErrorCard(
+        CompassHint.TIMED_OUT -> ErrorCard(
             title = stringResource(R.string.error_timeout_title),
             message = stringResource(R.string.error_timeout_message),
             actionText = stringResource(R.string.action_retry),
             onAction = onRetrySensors,
             modifier = modifier,
         )
-        state.needsCalibration -> Box(
+        CompassHint.MAGNETIC_DISTURBED -> MagneticDisturbanceCard(
+            onOpenCalibration = onOpenCalibration,
+            modifier = modifier,
+        )
+        CompassHint.NEEDS_CALIBRATION -> Box(
             modifier = modifier,
             contentAlignment = Alignment.Center,
         ) {
             CalibrationPrompt(onClick = onOpenCalibration)
         }
-        !state.hasReading -> Box(
+        CompassHint.WAITING -> Box(
             modifier = modifier,
             contentAlignment = Alignment.Center,
         ) {
@@ -410,6 +415,65 @@ private fun CompassStatusHints(
                 color = mutedContentColor(),
                 textAlign = TextAlign.Center,
             )
+        }
+        CompassHint.NONE -> Unit
+    }
+}
+
+/** 主界面磁干扰告警：紧凑提示卡 + 一键进入 8 字校准指引。 */
+@Composable
+private fun MagneticDisturbanceCard(
+    onOpenCalibration: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    CompassCard(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(palette.errorSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WarningTriangleIcon(
+                        modifier = Modifier.size(18.dp),
+                        tint = colors.error,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.magnetic_disturbance_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.magnetic_disturbance_message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = mutedContentColor(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                PillButton(
+                    text = stringResource(R.string.magnetic_disturbance_action),
+                    onClick = onOpenCalibration,
+                    filled = true,
+                )
+            }
         }
     }
 }
