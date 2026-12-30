@@ -1,6 +1,6 @@
 # 工程化现状（Compass）
 
-更新于 2026-12-30。记录本仓 CI、测试、覆盖率与静态检查的现状，作为后续趋势对比的基线。
+更新于 2026-12-31。记录本仓 CI、测试、覆盖率与静态检查的现状，作为后续趋势对比的基线。
 
 构建环境：Gradle `9.8.2`、AGP `9.4.1`、Kotlin `2.4.21`、JVM `17`。
 
@@ -20,10 +20,10 @@
 
 - Gradle 缓存：声明 `gradle:/root/.gradle:copy-on-write` 数据卷。
 
-## 本地基线（2026-12-30）
+## 本地基线（2026-12-31）
 
-- `:app:testDebugUnitTest`：14 个测试类、138 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
-- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`（10,730,294 字节）。
+- `:app:testDebugUnitTest`：17 个测试类、166 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
+- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`（10,769,728 字节，versionName 0.0.3 / versionCode 3）。
 - `:app:ktlintCheck`：主源码、单测源码与 Kotlin 脚本均通过，0 项告警。
 - 本地命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck`（未运行 `gradlew --stop`）。
 
@@ -37,7 +37,7 @@
   ```
 
   报告位置：`app/build/reports/kover/htmlDebug/index.html`、`app/build/reports/kover/reportDebug.xml`。报告任务会自动触发该构建变体的单元测试。
-- 基线（2026-12-30，`:app` debug 变体，138 项 JVM 单元测试）：
+- 历史基线（2026-12-30，`:app` debug 变体，138 项 JVM 单元测试；0.0.3 新增单测后未重跑 Kover）：
 
   | 指标 | 已覆盖 / 总数 | 覆盖率 |
   | --- | --- | --- |
