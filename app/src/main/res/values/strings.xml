@@ -8,6 +8,12 @@
     <string name="compass_heading_title">%1$s%2$s</string>
     <string name="compass_direction_desc">当前方位 %1$s，%2$d 度</string>
     <string name="compass_settings">设置</string>
+    <string name="lock_target_title">已锁定方向</string>
+    <string name="lock_target_detail">%1$s %2$s · %3$s</string>
+    <string name="lock_target_unlock">解除锁定</string>
+    <string name="lock_dial_lock">点击表盘锁定当前方向</string>
+    <string name="lock_dial_unlock">点击表盘解除方向锁定</string>
+    <string name="compass_lock_dial_desc">当前方位 %1$s，%2$d 度；已锁定 %3$s %4$s，%5$s。点击表盘解除锁定</string>
     <string name="compass_waiting_reading">正在读取传感器数据…</string>
     <string name="compass_calibration_prompt">精度较低，请缓慢画「8」字校准</string>
     <string name="magnetic_disturbance_title">检测到磁场干扰</string>

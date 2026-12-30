@@ -974,4 +974,96 @@ class CompassViewModelTest {
         assertEquals(0f, state.declinationDegrees)
         assertEquals(LocationStatus.IDLE, state.locationStatus)
     }
+
+    @Test
+    fun azimuthLockCapturesHeadingAndTracksDeviationWithHysteresis() {
+        viewModel.onResume()
+        source.emitAzimuth(350f)
+        viewModel.toggleAzimuthLock()
+
+        var state = viewModel.uiState.value
+        assertNotNull(state.lockState)
+        assertEquals(350f, state.lockState.targetDegrees)
+        assertTrue(state.lockState.aligned)
+        assertEquals(0f, state.lockDeviationDegrees)
+
+        source.emitAzimuth(10f)
+        state = viewModel.uiState.value
+        assertEquals(-20f, state.lockDeviationDegrees)
+        assertFalse(state.lockState!!.aligned)
+
+        // 未对准进入 ±2°，对准后超过 ±4° 才退出。
+        source.emitAzimuth(348f)
+        assertTrue(viewModel.uiState.value.lockState!!.aligned)
+        source.emitAzimuth(346f)
+        assertTrue(viewModel.uiState.value.lockState!!.aligned)
+        source.emitAzimuth(345f)
+        assertFalse(viewModel.uiState.value.lockState!!.aligned)
+
+        viewModel.toggleAzimuthLock()
+        assertNull(viewModel.uiState.value.lockState)
+        assertNull(viewModel.uiState.value.lockDeviationDegrees)
+    }
+
+    @Test
+    fun azimuthLockIgnoresMissingReadingAndClearsOnRetryOrSensorError() {
+        viewModel.toggleAzimuthLock()
+        assertNull(viewModel.uiState.value.lockState)
+
+        viewModel.onResume()
+        source.emitAzimuth(45f)
+        viewModel.toggleAzimuthLock()
+        assertNotNull(viewModel.uiState.value.lockState)
+
+        viewModel.clearAzimuthLock()
+        assertNull(viewModel.uiState.value.lockState)
+        viewModel.clearAzimuthLock()
+        assertNull(viewModel.uiState.value.lockState)
+
+        viewModel.toggleAzimuthLock()
+        viewModel.retrySensors()
+        assertNull(viewModel.uiState.value.lockState)
+
+        source.emitAzimuth(60f)
+        viewModel.toggleAzimuthLock()
+        source.listener?.onAvailabilityChanged(SensorAvailability.NO_MAGNETOMETER)
+        assertNull(viewModel.uiState.value.lockState)
+    }
+
+    @Test
+    fun azimuthLockAlignmentUpdatesWhenDeclinationChanges() {
+        val location = FakeLocationSource()
+        val sensor = FakeSensorSource()
+        val vm = CompassViewModel(
+            sensor,
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { point -> if (point.longitude > 121.0) 15f else 5f },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        vm.onResume()
+        sensor.emitAzimuth(350f)
+        location.emitLocation(GeoPoint(30.0, 120.0, 10.0))
+        assertEquals(355f, vm.uiState.value.displayHeading)
+
+        vm.toggleAzimuthLock()
+        assertEquals(355f, vm.uiState.value.lockState!!.targetDegrees)
+        assertTrue(vm.uiState.value.lockState!!.aligned)
+
+        // 磁偏角变化后显示航向连续展开为 365°（归一化 5°），相对锁定目标偏离 -10°。
+        location.emitLocation(GeoPoint(30.0, 122.0, 10.0))
+        val state = vm.uiState.value
+        assertEquals(365f, state.displayHeading)
+        assertEquals(5f, state.normalizedHeading)
+        assertEquals(-10f, state.lockDeviationDegrees!!, 0.01f)
+        assertFalse(state.lockState!!.aligned)
+
+        // 权限撤销导致磁偏角清零后，显示航向回到 350°，相对目标偏离 +5°。
+        vm.updateLocationPermission(LocationPermissionStatus.NOT_GRANTED)
+        val revoked = vm.uiState.value
+        assertEquals(350f, revoked.displayHeading)
+        assertEquals(5f, revoked.lockDeviationDegrees!!, 0.01f)
+        assertFalse(revoked.lockState!!.aligned)
+    }
 }

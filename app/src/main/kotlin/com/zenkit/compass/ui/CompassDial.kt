@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.ui.theme.CompassGlass
 import kotlin.math.cos
 import kotlin.math.sin
@@ -46,12 +48,15 @@ private fun textPaint(color: Color, sizePx: Float, bold: Boolean): Paint = Paint
  * 顶部固定橙色小三角指针指向当前朝向。
  *
  * [headingDegrees] 传入连续展开角度（可超过 0–360），跨过 0° 时表盘只继续转最小角度。
+ * 传入 [lockedTargetDegrees] 时在表盘外圈绘制目标方位偏离带与蓝色 / 绿色菱形指针。
  */
 @Composable
 fun CompassDial(
     headingDegrees: Float,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    lockedTargetDegrees: Float? = null,
+    lockAligned: Boolean = false,
 ) {
     val animatedHeading by animateFloatAsState(
         targetValue = headingDegrees,
@@ -163,6 +168,43 @@ fun CompassDial(
                 val paint = if (degree == 0) northPaint else cardinalPaint
                 canvas.drawText(label, x, y + paint.textSize * 0.36f, paint)
             }
+        }
+
+        // 方向锁定：目标方位偏离带与菱形指针（随表盘动画同步转动）
+        if (lockedTargetDegrees != null) {
+            val targetDelta = AzimuthMath.shortestDelta(animatedHeading, lockedTargetDegrees)
+            val accent = if (lockAligned) CompassGlass.LockAligned else CompassGlass.LockTarget
+            val bandRadius = faceRadius * 0.955f
+            val bandHalf = 8f
+            drawArc(
+                color = accent.copy(alpha = 0.92f),
+                startAngle = targetDelta - 90f - bandHalf,
+                sweepAngle = bandHalf * 2f,
+                useCenter = false,
+                topLeft = Offset(center.x - bandRadius, center.y - bandRadius),
+                size = Size(bandRadius * 2f, bandRadius * 2f),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+            )
+            val angleRad = Math.toRadians(targetDelta.toDouble())
+            val markerRadius = faceRadius * 0.885f
+            val markerCenter = Offset(
+                center.x + sin(angleRad).toFloat() * markerRadius,
+                center.y - cos(angleRad).toFloat() * markerRadius,
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.24f),
+                radius = 10.dp.toPx(),
+                center = markerCenter,
+            )
+            val half = 4.5.dp.toPx()
+            val markerPath = Path().apply {
+                moveTo(markerCenter.x, markerCenter.y - half)
+                lineTo(markerCenter.x + half, markerCenter.y)
+                lineTo(markerCenter.x, markerCenter.y + half)
+                lineTo(markerCenter.x - half, markerCenter.y)
+                close()
+            }
+            drawPath(markerPath, color = accent)
         }
 
         // 正中固定的细十字线

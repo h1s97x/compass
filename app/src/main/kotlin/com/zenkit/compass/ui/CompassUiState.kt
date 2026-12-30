@@ -1,5 +1,7 @@
 package com.zenkit.compass.ui
 
+import com.zenkit.compass.domain.AzimuthLockMath
+import com.zenkit.compass.domain.AzimuthLockState
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassDirection
 import com.zenkit.compass.domain.CompassSettings
@@ -35,6 +37,8 @@ data class CompassUiState(
     val location: GeoPoint? = null,
     val locationStatus: LocationStatus = LocationStatus.IDLE,
     val locationPermission: LocationPermissionStatus = LocationPermissionStatus.NOT_GRANTED,
+    /** 方向锁定状态；未锁定时为 null。 */
+    val lockState: AzimuthLockState? = null,
 ) {
     /** 显示航向的连续角度 = 平滑后的磁北航向 + 自动磁偏角。 */
     val displayHeading: Float
@@ -54,4 +58,8 @@ data class CompassUiState(
 
     val locationGranted: Boolean
         get() = locationPermission.canLocate
+
+    /** 当前显示航向相对锁定目标的偏离角；未锁定时为 null。 */
+    val lockDeviationDegrees: Float?
+        get() = lockState?.let { AzimuthLockMath.deviationDegrees(displayHeading, it.targetDegrees) }
 }

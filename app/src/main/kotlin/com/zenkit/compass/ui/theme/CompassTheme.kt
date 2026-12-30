@@ -232,4 +232,6 @@ object CompassGlass {
     val TabIdleText = Color(0xB3FFFFFF)
     val GearContainer = Color(0xFF1E222A)
     val GearIcon = Color(0xFFF2F3F6)
+    val LockTarget = Color(0xFF5AA9FF)
+    val LockAligned = Color(0xFF4ADE80)
 }

@@ -167,6 +167,27 @@ fun WarningTriangleIcon(
     }
 }
 
+/** 方向锁定目标图标：外圈瞄准环 + 中心圆点。 */
+@Composable
+fun TargetIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.primary,
+) {
+    Canvas(modifier = modifier) {
+        val stroke = 1.7.dp.toPx()
+        val radius = size.minDimension / 2f
+        drawCircle(
+            color = tint,
+            radius = radius * 0.72f,
+            style = Stroke(width = stroke),
+        )
+        drawCircle(
+            color = tint,
+            radius = radius * 0.24f,
+        )
+    }
+}
+
 /** 传感器不可用 / 数据异常图标：圆环 + 斜杠。 */
 @Composable
 fun SensorOffIcon(

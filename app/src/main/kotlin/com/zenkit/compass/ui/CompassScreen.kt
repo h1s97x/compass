@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.compass.R
+import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.GeoFormat
 import com.zenkit.compass.domain.LocationPermissionStatus
@@ -144,6 +145,8 @@ fun CompassScreen(
                         onRetryLocation = viewModel::retryLocation,
                         onLocationPermissionAction = onLocationPermissionAction,
                         onOpenCalibration = { showCalibration = true },
+                        onToggleLock = viewModel::toggleAzimuthLock,
+                        onClearLock = viewModel::clearAzimuthLock,
                         modifier = Modifier.fillMaxSize(),
                     )
                     HomeTab.LEVEL -> LevelPage(
@@ -434,6 +437,8 @@ private fun CompassPage(
     onRetryLocation: () -> Unit,
     onLocationPermissionAction: () -> Unit,
     onOpenCalibration: () -> Unit,
+    onToggleLock: () -> Unit,
+    onClearLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state.availability) {
@@ -469,7 +474,11 @@ private fun CompassPage(
                             .fillMaxHeight(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CompassDialBlock(state = state, dialSize = dialSize)
+                        CompassDialBlock(
+                            state = state,
+                            dialSize = dialSize,
+                            onToggleLock = onToggleLock,
+                        )
                     }
                     Column(
                         modifier = Modifier
@@ -480,6 +489,14 @@ private fun CompassPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        if (state.lockState != null) {
+                            AzimuthLockCard(
+                                state = state,
+                                onClearLock = onClearLock,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
                         CompassStatusHints(
                             state = state,
                             onRetrySensors = onRetrySensors,
@@ -503,8 +520,20 @@ private fun CompassPage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(10.dp))
-                    CompassDialBlock(state = state, dialSize = dialSize)
+                    CompassDialBlock(
+                        state = state,
+                        dialSize = dialSize,
+                        onToggleLock = onToggleLock,
+                    )
                     Spacer(Modifier.height(10.dp))
+                    if (state.lockState != null) {
+                        AzimuthLockCard(
+                            state = state,
+                            onClearLock = onClearLock,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     CompassStatusHints(
                         state = state,
                         onRetrySensors = onRetrySensors,
@@ -529,22 +558,119 @@ private fun CompassPage(
 private fun CompassDialBlock(
     state: CompassUiState,
     dialSize: Dp,
+    onToggleLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dialDescription = stringResource(
-        R.string.compass_direction_desc,
-        state.direction.label,
-        state.headingDegrees,
+    val lock = state.lockState
+    val dialDescription = if (lock != null) {
+        stringResource(
+            R.string.compass_lock_dial_desc,
+            state.direction.label,
+            state.headingDegrees,
+            lock.targetDirection.label,
+            AzimuthMath.formatDegrees(lock.targetDegrees),
+            AzimuthLockMath.deviationLabel(state.lockDeviationDegrees ?: 0f),
+        )
+    } else {
+        stringResource(
+            R.string.compass_direction_desc,
+            state.direction.label,
+            state.headingDegrees,
+        )
+    }
+    val onClickLabel = stringResource(
+        if (lock == null) R.string.lock_dial_lock else R.string.lock_dial_unlock,
     )
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = rememberCompassHaptics()
     Box(
-        modifier = modifier.size(dialSize),
+        modifier = modifier
+            .size(dialSize)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
+                enabled = state.hasReading || lock != null,
+                onClickLabel = onClickLabel,
+                role = Role.Button,
+                onClick = {
+                    haptics(CompassHaptic.TICK)
+                    onToggleLock()
+                },
+            )
+            .semantics { contentDescription = dialDescription },
         contentAlignment = Alignment.Center,
     ) {
         CompassDial(
             headingDegrees = state.displayHeading,
             modifier = Modifier.fillMaxSize(),
-            contentDescription = dialDescription,
+            lockedTargetDegrees = lock?.targetDegrees,
+            lockAligned = lock?.aligned == true,
         )
+    }
+}
+
+/** 方向锁定状态卡：目标方位、当前偏差与「解除锁定」按钮。 */
+@Composable
+private fun AzimuthLockCard(
+    state: CompassUiState,
+    onClearLock: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val lock = state.lockState ?: return
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    val accent = if (lock.aligned) {
+        if (palette.isDark) CompassGlass.LockAligned else Color(0xFF12805C)
+    } else {
+        colors.primary
+    }
+    val deviation = state.lockDeviationDegrees ?: 0f
+    CompassCard(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                TargetIcon(
+                    modifier = Modifier.size(18.dp),
+                    tint = accent,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.lock_target_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(
+                        R.string.lock_target_detail,
+                        lock.targetDirection.label,
+                        AzimuthMath.formatDegrees(lock.targetDegrees),
+                        AzimuthLockMath.deviationLabel(deviation),
+                    ),
+                    style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                    color = if (lock.aligned) accent else mutedContentColor(),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            PillButton(
+                text = stringResource(R.string.lock_target_unlock),
+                onClick = onClearLock,
+            )
+        }
     }
 }
 

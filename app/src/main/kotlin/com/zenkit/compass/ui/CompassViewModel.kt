@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zenkit.compass.data.SettingsStore
+import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.GeoPoint
@@ -115,7 +116,7 @@ class CompassViewModel(
                     state.locationStatus == LocationStatus.AVAILABLE -> LocationStatus.LOCATING
                     else -> state.locationStatus
                 },
-            )
+            ).withLockAlignment()
         }
         if (!resumed) return
         if (status.canLocate) {
@@ -163,6 +164,7 @@ class CompassViewModel(
                 fieldStrengthMicroTesla = null,
                 magneticDisturbed = false,
                 tilt = null,
+                lockState = null,
             )
         }
         if (resumed) {
@@ -181,6 +183,7 @@ class CompassViewModel(
                 dataAbnormal = if (usable) state.dataAbnormal else false,
                 magneticDisturbed = if (usable) state.magneticDisturbed else false,
                 tilt = if (usable) state.tilt else null,
+                lockState = if (usable) state.lockState else null,
             )
         }
     }
@@ -239,7 +242,7 @@ class CompassViewModel(
                 fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                 magneticDisturbed = disturbed,
                 tilt = tilt ?: state.tilt,
-            )
+            ).withLockAlignment()
         }
     }
 
@@ -270,7 +273,7 @@ class CompassViewModel(
                 dataAbnormal = false,
                 unwrappedMagneticHeading = smoothed,
                 headingSource = HeadingSource.ROTATION_VECTOR,
-            )
+            ).withLockAlignment()
         }
     }
 
@@ -287,7 +290,7 @@ class CompassViewModel(
                 location = point,
                 locationStatus = LocationStatus.AVAILABLE,
                 declinationDegrees = declination,
-            )
+            ).withLockAlignment()
         }
     }
 
@@ -310,11 +313,39 @@ class CompassViewModel(
                 location = null,
                 declinationDegrees = 0f,
                 locationStatus = LocationStatus.IDLE,
-            )
+            ).withLockAlignment()
+        }
+    }
+
+    /** 点击表盘：已有锁定则解除；否则在有有效读数时锁定当前显示航向。 */
+    fun toggleAzimuthLock() {
+        _uiState.update { state ->
+            when {
+                state.lockState != null -> state.copy(lockState = null)
+                !state.hasReading -> state
+                else -> {
+                    val locked = AzimuthLockMath.lock(state.displayHeading)
+                    state.copy(lockState = AzimuthLockMath.updateAlignment(locked, state.displayHeading))
+                }
+            }
+        }
+    }
+
+    /** 解锁按钮：清除方向锁定；未锁定时不做任何事。 */
+    fun clearAzimuthLock() {
+        _uiState.update { state ->
+            if (state.lockState == null) state else state.copy(lockState = null)
         }
     }
 
     fun setThemeMode(mode: ThemeMode) = updateSettings { it.withTheme(mode) }
+
+    /** 航向或磁偏角变化后同步方向锁定的对准状态（带进入 / 退出回差）。 */
+    private fun CompassUiState.withLockAlignment(): CompassUiState {
+        val lock = lockState ?: return this
+        val updated = AzimuthLockMath.updateAlignment(lock, displayHeading)
+        return if (updated == lock) this else copy(lockState = updated)
+    }
 
     private fun updateSettings(transform: (CompassSettings) -> CompassSettings) {
         val current = _uiState.value.settings
