@@ -489,6 +489,10 @@ private fun CompassPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        if (state.aimModeUpright) {
+                            AimModeBadge(modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(14.dp))
+                        }
                         if (state.lockState != null) {
                             AzimuthLockCard(
                                 state = state,
@@ -526,6 +530,10 @@ private fun CompassPage(
                         onToggleLock = onToggleLock,
                     )
                     Spacer(Modifier.height(10.dp))
+                    if (state.aimModeUpright) {
+                        AimModeBadge(modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                    }
                     if (state.lockState != null) {
                         AzimuthLockCard(
                             state = state,
@@ -581,6 +589,7 @@ private fun CompassDialBlock(
     val onClickLabel = stringResource(
         if (lock == null) R.string.lock_dial_lock else R.string.lock_dial_unlock,
     )
+    val aimSuffix = if (state.aimModeUpright) stringResource(R.string.aim_mode_desc_suffix) else ""
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberCompassHaptics()
     Box(
@@ -598,7 +607,7 @@ private fun CompassDialBlock(
                     onToggleLock()
                 },
             )
-            .semantics { contentDescription = dialDescription },
+            .semantics { contentDescription = dialDescription + aimSuffix },
         contentAlignment = Alignment.Center,
     ) {
         CompassDial(
@@ -606,6 +615,37 @@ private fun CompassDialBlock(
             modifier = Modifier.fillMaxSize(),
             lockedTargetDegrees = lock?.targetDegrees,
             lockAligned = lock?.aligned == true,
+            aimMode = state.aimModeUpright,
+        )
+    }
+}
+
+/** 竖持瞄准模式提示条：说明无需相机、按顶部指针读数。 */
+@Composable
+private fun AimModeBadge(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    Row(
+        modifier = modifier
+            .clip(CompassPillShape)
+            .background(palette.accentSoft)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(colors.primary),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.aim_mode_badge),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = colors.primary,
+            maxLines = 1,
         )
     }
 }

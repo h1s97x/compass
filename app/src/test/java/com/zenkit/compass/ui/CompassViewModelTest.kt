@@ -438,6 +438,39 @@ class CompassViewModelTest {
     }
 
     @Test
+    fun uprightAimModeTracksHysteresisAndClearsOnRetryOrSensorError() {
+        viewModel.onResume()
+        source.emitAzimuth(15f, pitchDegrees = 70f)
+        var state = viewModel.uiState.value
+        assertTrue(state.aimModeUpright)
+        assertEquals(15, state.headingDegrees)
+
+        source.emitAzimuth(15f, pitchDegrees = 55f)
+        assertTrue(viewModel.uiState.value.aimModeUpright)
+
+        source.emitAzimuth(15f, pitchDegrees = 45f)
+        assertFalse(viewModel.uiState.value.aimModeUpright)
+
+        source.emitRaw(accel = FloatArray(3), mag = simulatedReadings(0f).second)
+        assertFalse(viewModel.uiState.value.aimModeUpright)
+
+        source.emitRotationVector(quaternionAboutZ(0f))
+        source.emitAzimuth(0f, pitchDegrees = 80f)
+        assertTrue(viewModel.uiState.value.aimModeUpright)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.NO_ACCELEROMETER)
+        assertFalse(viewModel.uiState.value.aimModeUpright)
+
+        source.listener?.onAvailabilityChanged(SensorAvailability.READY)
+        source.emitAzimuth(0f, pitchDegrees = 80f)
+        state = viewModel.uiState.value
+        assertTrue(state.aimModeUpright)
+
+        viewModel.retrySensors()
+        assertFalse(viewModel.uiState.value.aimModeUpright)
+    }
+
+    @Test
     fun tiltUpdatesWhileRotationVectorActiveAndClearsOnRetryOrUnavailable() {
         viewModel.onResume()
         source.emitRotationVector(quaternionAboutZ(-90f))

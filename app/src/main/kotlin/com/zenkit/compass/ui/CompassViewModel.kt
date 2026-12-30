@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zenkit.compass.data.SettingsStore
+import com.zenkit.compass.domain.AimModeMath
 import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
@@ -18,6 +19,7 @@ import com.zenkit.compass.domain.MagneticFieldMath
 import com.zenkit.compass.domain.RotationVectorMath
 import com.zenkit.compass.domain.ThemeMode
 import com.zenkit.compass.domain.TiltMath
+import com.zenkit.compass.domain.TiltReading
 import com.zenkit.compass.domain.Wmm2025
 import com.zenkit.compass.location.LocationSource
 import com.zenkit.compass.sensor.AccuracyLevel
@@ -78,6 +80,7 @@ class CompassViewModel(
                 dataAbnormal = false,
                 magneticDisturbed = false,
                 tilt = null,
+                aimModeUpright = false,
                 locationStatus = when {
                     !state.locationPermission.canLocate -> LocationStatus.IDLE
                     state.location != null -> LocationStatus.AVAILABLE
@@ -164,6 +167,7 @@ class CompassViewModel(
                 fieldStrengthMicroTesla = null,
                 magneticDisturbed = false,
                 tilt = null,
+                aimModeUpright = false,
                 lockState = null,
             )
         }
@@ -183,6 +187,7 @@ class CompassViewModel(
                 dataAbnormal = if (usable) state.dataAbnormal else false,
                 magneticDisturbed = if (usable) state.magneticDisturbed else false,
                 tilt = if (usable) state.tilt else null,
+                aimModeUpright = if (usable) state.aimModeUpright else false,
                 lockState = if (usable) state.lockState else null,
             )
         }
@@ -209,8 +214,7 @@ class CompassViewModel(
                     accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
-                    tilt = tilt ?: state.tilt,
-                )
+                ).withTilt(tilt)
             }
             return
         }
@@ -222,9 +226,8 @@ class CompassViewModel(
                     accuracy = accuracy,
                     fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                     magneticDisturbed = disturbed,
-                    tilt = tilt ?: state.tilt,
                     dataAbnormal = state.dataAbnormal || invalidStreak >= INVALID_STREAK_LIMIT,
-                )
+                ).withTilt(tilt)
             }
             return
         }
@@ -241,8 +244,7 @@ class CompassViewModel(
                 headingSource = HeadingSource.ACCELEROMETER_MAGNETOMETER,
                 fieldStrengthMicroTesla = magnitude ?: state.fieldStrengthMicroTesla,
                 magneticDisturbed = disturbed,
-                tilt = tilt ?: state.tilt,
-            ).withLockAlignment()
+            ).withTilt(tilt).withLockAlignment()
         }
     }
 
@@ -345,6 +347,15 @@ class CompassViewModel(
         val lock = lockState ?: return this
         val updated = AzimuthLockMath.updateAlignment(lock, displayHeading)
         return if (updated == lock) this else copy(lockState = updated)
+    }
+
+    private fun CompassUiState.withTilt(reading: TiltReading?): CompassUiState {
+        val updated = reading ?: tilt
+        if (updated == tilt) return this
+        return copy(
+            tilt = updated,
+            aimModeUpright = AimModeMath.updateUpright(aimModeUpright, updated),
+        )
     }
 
     private fun updateSettings(transform: (CompassSettings) -> CompassSettings) {

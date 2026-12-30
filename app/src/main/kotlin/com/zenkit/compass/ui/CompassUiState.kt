@@ -30,6 +30,8 @@ data class CompassUiState(
     val magneticDisturbed: Boolean = false,
     /** 最近一次由加速度计解算的前后 / 左右倾角，用于水平仪页面。 */
     val tilt: TiltReading? = null,
+    /** 是否处于竖持瞄准模式（由倾角回差判定，不涉及相机权限）。 */
+    val aimModeUpright: Boolean = false,
     val settings: CompassSettings = CompassSettings(),
     /** 自动磁偏角（东偏为正，度）：由离线 WMM2025 按当前定位计算，无定位时为 0。 */
     val declinationDegrees: Float = 0f,

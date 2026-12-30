@@ -49,6 +49,7 @@ private fun textPaint(color: Color, sizePx: Float, bold: Boolean): Paint = Paint
  *
  * [headingDegrees] 传入连续展开角度（可超过 0–360），跨过 0° 时表盘只继续转最小角度。
  * 传入 [lockedTargetDegrees] 时在表盘外圈绘制目标方位偏离带与蓝色 / 绿色菱形指针。
+ * [aimMode] 为 true 时以橙色准星环突显中心，便于竖持瞄准。
  */
 @Composable
 fun CompassDial(
@@ -57,6 +58,7 @@ fun CompassDial(
     contentDescription: String? = null,
     lockedTargetDegrees: Float? = null,
     lockAligned: Boolean = false,
+    aimMode: Boolean = false,
 ) {
     val animatedHeading by animateFloatAsState(
         targetValue = headingDegrees,
@@ -207,22 +209,69 @@ fun CompassDial(
             drawPath(markerPath, color = accent)
         }
 
-        // 正中固定的细十字线
-        val cross = faceRadius * 0.09f
-        val crossWidth = 1.dp.toPx()
-        val crossColor = CompassGlass.Label.copy(alpha = 0.38f)
-        drawLine(
-            color = crossColor,
-            start = Offset(center.x - cross, center.y),
-            end = Offset(center.x + cross, center.y),
-            strokeWidth = crossWidth,
-        )
-        drawLine(
-            color = crossColor,
-            start = Offset(center.x, center.y - cross),
-            end = Offset(center.x, center.y + cross),
-            strokeWidth = crossWidth,
-        )
+        // 正中固定的细十字线；竖持瞄准模式下替换为橙色准星环与四向刻度
+        if (aimMode) {
+            val reticleColor = CompassGlass.Orange
+            val reticleRadius = faceRadius * 0.17f
+            drawCircle(
+                color = reticleColor.copy(alpha = 0.9f),
+                radius = reticleRadius,
+                center = center,
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+            drawCircle(
+                color = reticleColor,
+                radius = 2.4.dp.toPx(),
+                center = center,
+            )
+            val gap = reticleRadius + 4.dp.toPx()
+            val tip = faceRadius * 0.27f
+            val stroke = 1.6.dp.toPx()
+            drawLine(
+                color = reticleColor,
+                start = Offset(center.x - tip, center.y),
+                end = Offset(center.x - gap, center.y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = reticleColor,
+                start = Offset(center.x + gap, center.y),
+                end = Offset(center.x + tip, center.y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = reticleColor,
+                start = Offset(center.x, center.y - tip),
+                end = Offset(center.x, center.y - gap),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = reticleColor,
+                start = Offset(center.x, center.y + gap),
+                end = Offset(center.x, center.y + tip),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            val cross = faceRadius * 0.09f
+            val crossWidth = 1.dp.toPx()
+            val crossColor = CompassGlass.Label.copy(alpha = 0.38f)
+            drawLine(
+                color = crossColor,
+                start = Offset(center.x - cross, center.y),
+                end = Offset(center.x + cross, center.y),
+                strokeWidth = crossWidth,
+            )
+            drawLine(
+                color = crossColor,
+                start = Offset(center.x, center.y - cross),
+                end = Offset(center.x, center.y + cross),
+                strokeWidth = crossWidth,
+            )
+        }
 
         // 顶部固定橙色小三角指针，指向刻度环
         val markerHalfWidth = 5.dp.toPx()
