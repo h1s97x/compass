@@ -139,10 +139,12 @@ fun CompassSettingsSheet(
                     SettingsRow(
                         title = stringResource(R.string.settings_haptics_title),
                         subtitle = stringResource(R.string.settings_haptics_subtitle),
+                        toggleState = settings.hapticsEnabled,
+                        onToggleChange = onHapticsEnabledChange,
                         trailing = {
                             Switch(
                                 checked = settings.hapticsEnabled,
-                                onCheckedChange = onHapticsEnabledChange,
+                                onCheckedChange = null,
                             )
                         },
                     )

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -316,13 +317,25 @@ fun SettingsRow(
     subtitle: String? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
+    toggleState: Boolean? = null,
+    onToggleChange: ((Boolean) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberCompassHaptics()
-    val clickModifier = if (onClick != null) {
-        Modifier.clickable(
+    val clickModifier = when {
+        toggleState != null && onToggleChange != null -> Modifier.toggleable(
+            value = toggleState,
+            interactionSource = interaction,
+            indication = ripple(),
+            role = Role.Switch,
+            onValueChange = {
+                haptics(CompassHaptic.CLICK)
+                onToggleChange(it)
+            },
+        )
+        onClick != null -> Modifier.clickable(
             interactionSource = interaction,
             indication = ripple(),
             role = Role.Button,
@@ -331,8 +344,7 @@ fun SettingsRow(
                 onClick()
             },
         )
-    } else {
-        Modifier
+        else -> Modifier
     }
     Row(
         modifier = modifier
