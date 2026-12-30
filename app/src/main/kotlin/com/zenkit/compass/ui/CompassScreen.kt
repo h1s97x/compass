@@ -1,9 +1,13 @@
 package com.zenkit.compass.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +68,10 @@ import com.zenkit.compass.sensor.SensorAvailability
 import com.zenkit.compass.ui.theme.CompassDesign
 import com.zenkit.compass.ui.theme.CompassGlass
 import com.zenkit.compass.ui.theme.CompassPillShape
+import kotlinx.coroutines.delay
+
+/** 精度变化提示的自动收起时长。 */
+private const val ACCURACY_NOTICE_DURATION_MILLIS = 3_200L
 
 /** 底部主 Tab：指南针 / 水平仪。 */
 private enum class HomeTab(val labelRes: Int) {
@@ -88,6 +97,21 @@ fun CompassScreen(
     var activeTabName by rememberSaveable { mutableStateOf(HomeTab.COMPASS.name) }
     val activeTab = HomeTab.entries.firstOrNull { it.name == activeTabName } ?: HomeTab.COMPASS
     val palette = CompassDesign.palette
+    val accuracyNoticeTracker = remember { AccuracyNoticeTracker() }
+    var accuracyNotice by remember { mutableStateOf<AccuracyNotice?>(null) }
+
+    LaunchedEffect(state.accuracy, state.hasReading, state.availability) {
+        accuracyNoticeTracker.onState(
+            accuracy = state.accuracy,
+            hasReading = state.hasReading,
+            sensorAvailable = !state.availability.isError,
+        )?.let { accuracyNotice = it }
+    }
+    LaunchedEffect(accuracyNotice) {
+        val current = accuracyNotice ?: return@LaunchedEffect
+        delay(ACCURACY_NOTICE_DURATION_MILLIS)
+        if (accuracyNotice == current) accuracyNotice = null
+    }
 
     Box(
         modifier = modifier
@@ -136,6 +160,21 @@ fun CompassScreen(
                     .fillMaxWidth()
                     .padding(top = 6.dp, bottom = 12.dp),
             )
+        }
+        AnimatedContent(
+            targetState = accuracyNotice,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 86.dp, start = 20.dp, end = 20.dp),
+            transitionSpec = {
+                fadeIn(tween(CompassMotion.MEDIUM_MS)) togetherWith fadeOut(tween(CompassMotion.FAST_MS))
+            },
+            label = "accuracyNotice",
+        ) { notice ->
+            if (notice != null) {
+                AccuracyNoticeBanner(notice = notice)
+            }
         }
     }
 
@@ -192,27 +231,164 @@ private fun HomeHeader(
             TiltMath.formatUnsigned(state.tilt?.rollDegrees),
         )
     }
-    Box(
-        modifier = modifier.height(64.dp),
-        contentAlignment = Alignment.Center,
+    val sensorStatus = SensorStatusResolver.resolve(state)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = title,
+        Box(
             modifier = Modifier
-                .padding(horizontal = 58.dp),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontSize = 32.sp,
-                letterSpacing = 0.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
+                .fillMaxWidth()
+                .height(52.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier
+                    .padding(horizontal = 58.dp),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 32.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+            )
+            GearButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+        SensorStatusPill(status = sensorStatus)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun SensorStatusPill(
+    status: SensorStatus,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    val warningColor = if (palette.isDark) CompassGlass.Orange else Color(0xFFB45309)
+    val labelRes: Int
+    val accent: Color
+    val container: Color
+    when (status) {
+        SensorStatus.NORMAL -> {
+            labelRes = R.string.sensor_status_normal
+            accent = colors.primary
+            container = palette.accentSoft
+        }
+        SensorStatus.WAITING -> {
+            labelRes = R.string.sensor_status_waiting
+            accent = mutedContentColor()
+            container = palette.track
+        }
+        SensorStatus.NEEDS_CALIBRATION -> {
+            labelRes = R.string.sensor_status_calibration
+            accent = warningColor
+            container = warningColor.copy(alpha = 0.14f)
+        }
+        SensorStatus.DISTURBED -> {
+            labelRes = R.string.sensor_status_disturbed
+            accent = colors.error
+            container = palette.errorSoft
+        }
+        SensorStatus.DATA_ABNORMAL -> {
+            labelRes = R.string.sensor_status_data_abnormal
+            accent = colors.error
+            container = palette.errorSoft
+        }
+        SensorStatus.TIMED_OUT -> {
+            labelRes = R.string.sensor_status_timed_out
+            accent = colors.error
+            container = palette.errorSoft
+        }
+        SensorStatus.UNAVAILABLE -> {
+            labelRes = R.string.sensor_status_unavailable
+            accent = colors.error
+            container = palette.errorSoft
+        }
+    }
+    Row(
+        modifier = modifier
+            .clip(CompassPillShape)
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = accent,
             maxLines = 1,
-            softWrap = false,
         )
-        GearButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.CenterEnd),
-        )
+    }
+}
+
+@Composable
+private fun AccuracyNoticeBanner(
+    notice: AccuracyNotice,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val palette = CompassDesign.palette
+    val degraded = notice.kind == AccuracyNoticeKind.DEGRADED
+    val accent = if (degraded) {
+        if (palette.isDark) CompassGlass.Orange else Color(0xFFB45309)
+    } else {
+        colors.primary
+    }
+    val titleRes = if (degraded) {
+        R.string.accuracy_notice_degraded_title
+    } else {
+        R.string.accuracy_notice_recovered_title
+    }
+    val messageRes = if (degraded) {
+        R.string.accuracy_notice_degraded_message
+    } else {
+        R.string.accuracy_notice_recovered_message
+    }
+    CompassCard(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(titleRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(messageRes, notice.accuracy.label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = mutedContentColor(),
+                )
+            }
+        }
     }
 }
 

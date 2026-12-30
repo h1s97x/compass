@@ -13,6 +13,17 @@
     <string name="magnetic_disturbance_title">检测到磁场干扰</string>
     <string name="magnetic_disturbance_message">附近磁场强度异常，请先远离磁铁、磁吸配件或金属物体，再按指引校准。</string>
     <string name="magnetic_disturbance_action">去校准</string>
+    <string name="sensor_status_normal">传感器正常</string>
+    <string name="sensor_status_waiting">正在读取…</string>
+    <string name="sensor_status_calibration">精度偏低</string>
+    <string name="sensor_status_disturbed">磁场受干扰</string>
+    <string name="sensor_status_data_abnormal">数据异常</string>
+    <string name="sensor_status_timed_out">未收到数据</string>
+    <string name="sensor_status_unavailable">传感器不可用</string>
+    <string name="accuracy_notice_degraded_title">指南针精度下降</string>
+    <string name="accuracy_notice_degraded_message">当前精度：%1$s。请远离金属与磁吸配件，缓慢画「8」字校准。</string>
+    <string name="accuracy_notice_recovered_title">指南针精度已恢复</string>
+    <string name="accuracy_notice_recovered_message">当前精度：%1$s。</string>
 
     <!-- 底部 Tab 与水平仪 -->
     <string name="tab_compass">指南针</string>
