@@ -135,10 +135,8 @@ class CompassViewModel(
                     if (state.location == null) state.copy(locationStatus = LocationStatus.LOCATING) else state
                 }
             }
-            if (previous == LocationPermissionStatus.GRANTED_COARSE &&
-                status == LocationPermissionStatus.GRANTED_FINE
-            ) {
-                // 从大致位置升级到精确位置：重启监听以重新注册 GPS provider。
+            if (previous.canLocate && previous != status) {
+                // 权限精度变化（大致→精确 或 精确→大致）：重启监听以按新权限重新选择 provider。
                 locationSource?.stop()
             }
             locationSource?.start()

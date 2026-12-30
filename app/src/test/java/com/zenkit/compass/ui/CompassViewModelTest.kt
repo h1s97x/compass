@@ -604,6 +604,21 @@ class CompassViewModelTest {
     }
 
     @Test
+    fun fineToCoarsePermissionDowngradeRestartsLocationForFallbackProviders() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
+        vm.onResume()
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        assertEquals(1, location.startCount)
+        assertEquals(0, location.stopCount)
+
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_COARSE)
+        assertEquals(1, location.stopCount)
+        assertEquals(2, location.startCount)
+        assertEquals(LocationPermissionStatus.GRANTED_COARSE, vm.uiState.value.locationPermission)
+    }
+
+    @Test
     fun permissionGrantedWhilePausedOnlyStartsAfterResume() {
         val location = FakeLocationSource()
         val vm = CompassViewModel(FakeSensorSource(), FakeSettingsStore(), passThroughSmoother(), locationSource = location)
