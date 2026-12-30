@@ -6,10 +6,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zenkit.compass.data.SettingsStore
 import com.zenkit.compass.domain.AimModeMath
+import com.zenkit.compass.domain.AltitudeConverter
 import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.GeoPoint
+import com.zenkit.compass.domain.GeoidUndulationSource
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
 import com.zenkit.compass.domain.LocationPermissionStatus
@@ -49,6 +51,7 @@ class CompassViewModel(
             decimalYear = Wmm2025.currentDecimalYear(),
         )?.toFloat()
     },
+    private val geoidSource: GeoidUndulationSource? = null,
     private val clockMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : ViewModel(), CompassSensorSource.Listener, LocationSource.Listener {
 
@@ -286,10 +289,18 @@ class CompassViewModel(
     override fun onLocation(point: GeoPoint) {
         if (!_uiState.value.locationPermission.canLocate) return
         if (!point.isValid) return
-        val declination = declinationCalculator(point)?.takeIf { it.isFinite() } ?: 0f
+        val undulation = if (point.hasAltitude) {
+            geoidSource?.let { source ->
+                runCatching { source.undulationMeters(point.latitude, point.longitude) }.getOrNull()
+            }
+        } else {
+            null
+        }
+        val resolvedPoint = AltitudeConverter.toOrthometric(point, undulation)
+        val declination = declinationCalculator(resolvedPoint)?.takeIf { it.isFinite() } ?: 0f
         _uiState.update { state ->
             state.copy(
-                location = point,
+                location = resolvedPoint,
                 locationStatus = LocationStatus.AVAILABLE,
                 declinationDegrees = declination,
             ).withLockAlignment()
@@ -385,8 +396,16 @@ class CompassViewModel(
             source: CompassSensorSource,
             store: SettingsStore,
             locationSource: LocationSource? = null,
+            geoidSource: GeoidUndulationSource? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CompassViewModel(source, store, locationSource = locationSource) }
+            initializer {
+                CompassViewModel(
+                    source,
+                    store,
+                    locationSource = locationSource,
+                    geoidSource = geoidSource,
+                )
+            }
         }
     }
 }

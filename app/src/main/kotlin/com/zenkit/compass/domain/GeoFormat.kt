@@ -4,11 +4,18 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
+/** 海拔数值的物理基准：GPS 原生输出为椭球高，经 EGM96 换算后为正高（海拔）。 */
+enum class AltitudeKind {
+    ELLIPSOID,
+    ORTHOMETRIC,
+}
+
 /** 本机定位得到的地理坐标，海拔可能缺失（例如仅网络定位）。 */
 data class GeoPoint(
     val latitude: Double,
     val longitude: Double,
     val altitudeMeters: Double? = null,
+    val altitudeKind: AltitudeKind = AltitudeKind.ELLIPSOID,
 ) {
     val hasAltitude: Boolean
         get() = altitudeMeters != null && altitudeMeters.isFinite()

@@ -92,6 +92,11 @@ class GeoFormatTest {
         assertTrue(GeoPoint(37.47, 122.13).isValid)
         assertTrue(GeoPoint(90.0, -180.0, 0.0).isValid)
         assertTrue(GeoPoint(37.47, 122.13, 25.8).hasAltitude)
+        assertEquals(AltitudeKind.ELLIPSOID, GeoPoint(37.47, 122.13, 25.8).altitudeKind)
+        assertEquals(
+            AltitudeKind.ORTHOMETRIC,
+            GeoPoint(37.47, 122.13, 25.8, AltitudeKind.ORTHOMETRIC).altitudeKind,
+        )
         assertFalse(GeoPoint(37.47, 122.13, Double.NaN).hasAltitude)
         assertFalse(GeoPoint(37.47, 122.13, Double.NaN).isValid)
         assertFalse(GeoPoint(91.0, 122.13).isValid)

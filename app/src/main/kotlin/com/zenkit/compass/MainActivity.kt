@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                 source = container.sensorSource,
                 store = container.settingsStore,
                 locationSource = container.locationSource,
+                geoidSource = container.geoidSource,
             ),
         )[CompassViewModel::class.java]
     }

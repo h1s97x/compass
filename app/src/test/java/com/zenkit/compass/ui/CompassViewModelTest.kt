@@ -1,8 +1,10 @@
 package com.zenkit.compass.ui
 
 import com.zenkit.compass.data.SettingsStore
+import com.zenkit.compass.domain.AltitudeKind
 import com.zenkit.compass.domain.CompassSettings
 import com.zenkit.compass.domain.GeoPoint
+import com.zenkit.compass.domain.GeoidUndulationSource
 import com.zenkit.compass.domain.HeadingSmoother
 import com.zenkit.compass.domain.HeadingSource
 import com.zenkit.compass.domain.LocationPermissionStatus
@@ -1098,5 +1100,59 @@ class CompassViewModelTest {
         assertEquals(350f, revoked.displayHeading)
         assertEquals(5f, revoked.lockDeviationDegrees!!, 0.01f)
         assertFalse(revoked.lockState!!.aligned)
+    }
+
+    @Test
+    fun locationAltitudeConvertsEllipsoidHeightWithGeoidModel() {
+        val location = FakeLocationSource()
+        val geoid = GeoidUndulationSource { latitude, longitude ->
+            if (latitude == 30.0 && longitude == 120.0) 30.0 else null
+        }
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            geoidSource = geoid,
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+        var point = vm.uiState.value.location!!
+        assertEquals(70.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ORTHOMETRIC, point.altitudeKind)
+
+        // 模型无该点数据时降级保留椭球高。
+        location.emitLocation(GeoPoint(31.0, 121.0, altitudeMeters = 100.0))
+        point = vm.uiState.value.location!!
+        assertEquals(100.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ELLIPSOID, point.altitudeKind)
+
+        // 没有海拔时不变；已经是正高的点不会再次换算。
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = null))
+        assertNull(vm.uiState.value.location!!.altitudeMeters)
+        location.emitLocation(
+            GeoPoint(30.0, 120.0, altitudeMeters = 88.0, altitudeKind = AltitudeKind.ORTHOMETRIC),
+        )
+        point = vm.uiState.value.location!!
+        assertEquals(88.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ORTHOMETRIC, point.altitudeKind)
+    }
+
+    @Test
+    fun geoidFailureFallsBackToEllipsoidHeight() {
+        val location = FakeLocationSource()
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            geoidSource = { _, _ -> throw IllegalStateException("boom") },
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+        val point = vm.uiState.value.location!!
+        assertEquals(100.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ELLIPSOID, point.altitudeKind)
     }
 }

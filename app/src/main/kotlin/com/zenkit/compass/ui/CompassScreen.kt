@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.compass.R
+import com.zenkit.compass.domain.AltitudeKind
 import com.zenkit.compass.domain.AzimuthLockMath
 import com.zenkit.compass.domain.AzimuthMath
 import com.zenkit.compass.domain.GeoFormat
@@ -883,7 +884,13 @@ private fun LocationPanel(
         )
         LocationDivider()
         LocationRow(
-            label = stringResource(R.string.location_altitude_label),
+            label = stringResource(
+                if (location != null && location.hasAltitude && location.altitudeKind == AltitudeKind.ELLIPSOID) {
+                    R.string.location_ellipsoid_altitude_label
+                } else {
+                    R.string.location_altitude_label
+                },
+            ),
             value = GeoFormat.formatAltitude(location?.altitudeMeters),
         )
         LocationHint(
@@ -957,7 +964,12 @@ private fun LocationHint(
             location != null && !location.hasAltitude -> HintBlock(
                 message = stringResource(R.string.location_altitude_missing_hint),
             )
-            location != null -> Unit
+            location != null && location.altitudeKind == AltitudeKind.ELLIPSOID -> HintBlock(
+                message = stringResource(R.string.location_altitude_ellipsoid_hint),
+            )
+            location != null -> HintBlock(
+                message = stringResource(R.string.location_altitude_orthometric_hint),
+            )
             state.locationStatus == LocationStatus.LOCATING -> HintBlock(
                 message = stringResource(R.string.location_locating_hint),
             )
