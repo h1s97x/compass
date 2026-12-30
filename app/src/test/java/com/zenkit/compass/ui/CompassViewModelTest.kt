@@ -116,6 +116,30 @@ class CompassViewModelTest {
         }
     }
 
+    private class FakeObservableGeoidSource : GeoidUndulationSource {
+        var undulationMeters: Double? = null
+        var addListenerCount = 0
+        var removeListenerCount = 0
+        private val listeners = mutableListOf<() -> Unit>()
+
+        override fun undulationMeters(latitude: Double, longitude: Double): Double? = undulationMeters
+
+        override fun addOnReadyListener(listener: () -> Unit) {
+            addListenerCount += 1
+            listeners += listener
+        }
+
+        override fun removeOnReadyListener(listener: () -> Unit) {
+            removeListenerCount += 1
+            listeners -= listener
+        }
+
+        fun becomeReady(undulation: Double) {
+            undulationMeters = undulation
+            listeners.toList().forEach { it() }
+        }
+    }
+
     private lateinit var source: FakeSensorSource
     private lateinit var store: FakeSettingsStore
     private lateinit var viewModel: CompassViewModel
@@ -1201,5 +1225,104 @@ class CompassViewModelTest {
         val point = vm.uiState.value.location!!
         assertEquals(100.0, point.altitudeMeters!!, 1e-6)
         assertEquals(AltitudeKind.ELLIPSOID, point.altitudeKind)
+    }
+
+    @Test
+    fun geoidReadyRecomputesCachedLocationAltitudeAndDeclination() {
+        val location = FakeLocationSource()
+        val geoid = FakeObservableGeoidSource()
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            declinationCalculator = { point -> (point.altitudeMeters ?: 0.0).toFloat() },
+            geoidSource = geoid,
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+
+        assertEquals(1, geoid.addListenerCount)
+        var point = vm.uiState.value.location!!
+        assertEquals(100.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ELLIPSOID, point.altitudeKind)
+        assertEquals(100f, vm.uiState.value.declinationDegrees)
+
+        geoid.becomeReady(30.0)
+
+        point = vm.uiState.value.location!!
+        assertEquals(30.0, point.latitude)
+        assertEquals(120.0, point.longitude)
+        assertEquals(70.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ORTHOMETRIC, point.altitudeKind)
+        assertEquals(70f, vm.uiState.value.declinationDegrees)
+        assertEquals(LocationStatus.AVAILABLE, vm.uiState.value.locationStatus)
+    }
+
+    @Test
+    fun geoidReadyRecomputesOnlyLatestRawLocation() {
+        val location = FakeLocationSource()
+        val geoid = FakeObservableGeoidSource()
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            geoidSource = geoid,
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+        location.emitLocation(GeoPoint(31.0, 121.0, altitudeMeters = 200.0))
+
+        geoid.becomeReady(20.0)
+
+        val point = vm.uiState.value.location!!
+        assertEquals(31.0, point.latitude)
+        assertEquals(121.0, point.longitude)
+        assertEquals(180.0, point.altitudeMeters!!, 1e-6)
+        assertEquals(AltitudeKind.ORTHOMETRIC, point.altitudeKind)
+    }
+
+    @Test
+    fun geoidReadyIgnoredAfterPermissionRevoked() {
+        val location = FakeLocationSource()
+        val geoid = FakeObservableGeoidSource()
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            geoidSource = geoid,
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+        vm.updateLocationPermission(LocationPermissionStatus.NOT_GRANTED)
+
+        geoid.becomeReady(30.0)
+
+        assertNull(vm.uiState.value.location)
+        assertEquals(0f, vm.uiState.value.declinationDegrees)
+        assertEquals(LocationStatus.IDLE, vm.uiState.value.locationStatus)
+    }
+
+    @Test
+    fun geoidReadyIgnoredAfterPermissionMissingCallback() {
+        val location = FakeLocationSource()
+        val geoid = FakeObservableGeoidSource()
+        val vm = CompassViewModel(
+            FakeSensorSource(),
+            FakeSettingsStore(),
+            passThroughSmoother(),
+            locationSource = location,
+            geoidSource = geoid,
+        )
+        vm.updateLocationPermission(LocationPermissionStatus.GRANTED_FINE)
+        location.emitLocation(GeoPoint(30.0, 120.0, altitudeMeters = 100.0))
+        location.emitPermissionMissing()
+
+        geoid.becomeReady(30.0)
+
+        assertNull(vm.uiState.value.location)
+        assertEquals(LocationStatus.IDLE, vm.uiState.value.locationStatus)
     }
 }

@@ -62,10 +62,13 @@ class CompassViewModel(
     private var resumed = false
     private var rotationVectorActive = false
     private var lastRotationVectorAtMillis = 0L
+    private var lastRawLocation: GeoPoint? = null
+    private val geoidReadyListener: () -> Unit = { recomputeCachedLocation() }
 
     init {
         sensorSource.listener = this
         locationSource?.listener = this
+        geoidSource?.addOnReadyListener(geoidReadyListener)
     }
 
     /** 界面可见时调用：重置平滑器并启动传感器监听；已授权定位时同时开始定位。 */
@@ -111,6 +114,7 @@ class CompassViewModel(
     /** Activity 根据系统授权状态与是否已请求 / 是否展示说明解析后同步给 ViewModel。 */
     fun updateLocationPermission(status: LocationPermissionStatus) {
         val previous = _uiState.value.locationPermission
+        if (!status.canLocate) lastRawLocation = null
         _uiState.update { state ->
             state.copy(
                 locationPermission = status,
@@ -287,6 +291,18 @@ class CompassViewModel(
     override fun onLocation(point: GeoPoint) {
         if (!_uiState.value.locationPermission.canLocate) return
         if (!point.isValid) return
+        lastRawLocation = point
+        resolveLocation(point)
+    }
+
+    /** EGM96 网格在后台加载完成后重算最近一次原始定位，使椭球高自动升级为正高。 */
+    private fun recomputeCachedLocation() {
+        val raw = lastRawLocation ?: return
+        if (!_uiState.value.locationPermission.canLocate) return
+        resolveLocation(raw)
+    }
+
+    private fun resolveLocation(point: GeoPoint) {
         val undulation = if (point.hasAltitude) {
             geoidSource?.let { source ->
                 runCatching { source.undulationMeters(point.latitude, point.longitude) }.getOrNull()
@@ -318,6 +334,7 @@ class CompassViewModel(
     }
 
     override fun onLocationPermissionMissing() {
+        lastRawLocation = null
         _uiState.update { state ->
             state.copy(
                 locationPermission = LocationPermissionStatus.NOT_GRANTED,
@@ -388,6 +405,7 @@ class CompassViewModel(
     }
 
     override fun onCleared() {
+        geoidSource?.removeOnReadyListener(geoidReadyListener)
         sensorSource.stop()
         sensorSource.listener = null
         locationSource?.stop()

@@ -4,9 +4,16 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import kotlin.math.floor
 
-/** 提供指定经纬度处大地水准面差距 N（米，大地水准面高出椭球面的高度）。 */
+/**
+ * 提供指定经纬度处大地水准面差距 N（米，大地水准面高出椭球面的高度）。
+ * 默认无操作的就绪监听方法兼容同步静态实现；异步加载实现应在网格就绪后回调，已就绪时立即回调。
+ */
 fun interface GeoidUndulationSource {
     fun undulationMeters(latitude: Double, longitude: Double): Double?
+
+    fun addOnReadyListener(listener: () -> Unit) {}
+
+    fun removeOnReadyListener(listener: () -> Unit) {}
 }
 
 /**
