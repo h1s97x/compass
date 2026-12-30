@@ -22,8 +22,8 @@
 
 ## 本地基线（2026-12-31）
 
-- `:app:testDebugUnitTest`：17 个测试类、166 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
-- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`（10,769,728 字节，versionName 0.0.3 / versionCode 3）。
+- `:app:testDebugUnitTest`：23 个测试类、211 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
+- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`（12,451,513 字节，versionName 0.0.5 / versionCode 5）。
 - `:app:ktlintCheck`：主源码、单测源码与 Kotlin 脚本均通过，0 项告警。
 - 本地命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck`（未运行 `gradlew --stop`）。
 
@@ -37,15 +37,17 @@
   ```
 
   报告位置：`app/build/reports/kover/htmlDebug/index.html`、`app/build/reports/kover/reportDebug.xml`。报告任务会自动触发该构建变体的单元测试。
-- 历史基线（2026-12-30，`:app` debug 变体，138 项 JVM 单元测试；0.0.3 新增单测后未重跑 Kover）：
+- 当前基线（2026-12-31，`:app` debug 变体，211 项 JVM 单元测试，0.0.5）：
 
   | 指标 | 已覆盖 / 总数 | 覆盖率 |
   | --- | --- | --- |
-  | 行（LINE） | 609 / 2570 | 23.70% |
-  | 指令（INSTRUCTION） | 4398 / 22936 | 19.18% |
-  | 分支（BRANCH） | 504 / 1291 | 39.04% |
-  | 方法（METHOD） | 91 / 275 | 33.09% |
-  | 类（CLASS） | 29 / 59 | 49.15% |
+  | 行（LINE） | 847 / 3419 | 24.77% |
+  | 指令（INSTRUCTION） | 6114 / 30262 | 20.20% |
+  | 分支（BRANCH） | 720 / 1746 | 41.24% |
+  | 方法（METHOD） | 146 / 370 | 39.46% |
+  | 类（CLASS） | 52 / 88 | 59.09% |
+
+  历史基线（2026-12-30，138 项单测）：行 23.70%、指令 19.18%、分支 39.04%、方法 33.09%、类 49.15%。
 
 - 说明：当前只统计本地 JVM 单元测试（不含 `androidTest` / 真机插桩测试），统计范围包含 Compose UI、Room 生成代码与 `BuildConfig` 等；本基线用于后续趋势对比，暂未配置 `koverVerify` 门禁阈值。
 
