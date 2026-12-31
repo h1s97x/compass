@@ -44,6 +44,27 @@
 
 Debug APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。
 
+## CI 与覆盖率
+
+- **持续集成**：CNB 通过 `.cnb.yml` 与 `ci/android.Dockerfile`（JDK 17 + Android SDK 36）运行流水线，并挂载 `gradle:/root/.gradle:copy-on-write` 缓存：
+  - 推送 `main`：`build-and-test` 运行 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:ktlintCheck`、`:app:koverXmlReportDebug`、`:app:koverVerifyDebug`；同一推送还会由 `sync-to-github` 同步到 GitHub 同名仓库。
+  - Pull Request 到 `main`：`pull-request-check` 运行同样的测试、构建、ktlint 与覆盖率检查；不引用密钥、不同步 GitHub。
+- **覆盖率**：使用 Kover Gradle 插件 `0.9.11`（Apache-2.0），仅统计 `:app` debug 变体的本地 JVM 单元测试（23 个测试类 / 211 项测试），不包含 `androidTest` / 真机插桩测试；统计范围包含 Compose UI、依赖 `Context` 的实现与 `BuildConfig` 等。
+- **最低门槛**：`app/build.gradle.kts` 的 Kover 验证规则要求 debug 变体行覆盖率（LINE）不低于 **20%**（`minBound(20)`），低于门槛时 `koverVerifyDebug` 失败并阻断流水线。
+- **当前基线（2027-01-01）**：行 24.77%（847 / 3419）、指令 20.20%（6114 / 30262）、分支 41.24%（720 / 1746）、方法 39.46%（146 / 370）、类 59.09%（52 / 88）。门槛按当前行覆盖率留出约 4.8 个百分点波动余量。
+- **本地执行**：
+
+  ```bash
+  # 单测、构建、ktlint 与覆盖率门槛一次跑完
+  ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck \
+    :app:koverXmlReportDebug :app:koverVerifyDebug
+
+  # 单独生成 HTML / XML 覆盖率报告（会自动运行 debug 单测）
+  ./gradlew :app:koverHtmlReportDebug :app:koverXmlReportDebug
+  ```
+
+  本地首次构建如未发布 JitPack 依赖，可在命令后追加 `-PzenkitCommonPath=<zenkit-common 源码目录>`。覆盖率报告位于 `app/build/reports/kover/htmlDebug/index.html` 与 `app/build/reports/kover/reportDebug.xml`，详细基线见 [docs/ENGINEERING.md](docs/ENGINEERING.md)。
+
 ## 权限与隐私
 
 - 仅按需申请定位权限（`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`）：用于显示经纬度、海拔与自动磁偏角，可在页面或设置中点击「开启定位权限」触发系统授权；拒绝或不再询问时提供跳转系统设置的入口。
@@ -59,7 +80,7 @@ Debug APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。
 - 不含地图功能：尚未接入离线地图瓦片，ColorOS 扩展的地图能力依赖定位与网络地图数据，不在当前范围内。
 - 设备无旋转矢量传感器时回退为加速度计 + 磁力计叉积法，响应略慢于融合方案。
 - 校准依赖系统精度反馈，需要用户按 8 字指引旋转设备，不直接调用厂商校准接口。
-- 当前版本仅通过 211 项 JVM 单测、`ktlintCheck` 与 `assembleDebug` 验证：EGM96 网格异步就绪后自动重算海拔与磁偏角、精确权限降级为大致位置时重启定位监听、触感反馈整行开关与开关语义，以及 0.0.4 新增的方向锁定 / 竖持瞄准 / 离线 EGM96 海拔换算与降级提示、校准分步引导与完成反馈、触感开关与对准触感、无障碍语义与多尺寸适配，和 0.0.3 新增的磁干扰告警、状态胶囊、精度浮层、定位权限流程、真实经纬度与海拔显示、离线磁偏角真机定位和新界面观感均尚未在真机上实测，验收步骤见 [TODO.md](TODO.md)。
+- 当前版本仅通过 211 项 JVM 单测、`ktlintCheck`、`koverVerifyDebug`（行覆盖率不低于 20%）与 `assembleDebug` 验证：EGM96 网格异步就绪后自动重算海拔与磁偏角、精确权限降级为大致位置时重启定位监听、触感反馈整行开关与开关语义，以及 0.0.4 新增的方向锁定 / 竖持瞄准 / 离线 EGM96 海拔换算与降级提示、校准分步引导与完成反馈、触感开关与对准触感、无障碍语义与多尺寸适配，和 0.0.3 新增的磁干扰告警、状态胶囊、精度浮层、定位权限流程、真实经纬度与海拔显示、离线磁偏角真机定位和新界面观感均尚未在真机上实测，验收步骤见 [TODO.md](TODO.md)。
 - 横屏 / 平板已提供左右双栏布局与读数区滚动规则，但尚未在多种真机尺寸与系统字体放大下逐一验证。
 
 ## 许可证

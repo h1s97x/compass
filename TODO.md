@@ -28,13 +28,21 @@
 ## 工程与质量
 
 - [ ] **UI 层自动化测试**：当前 211 个 JVM 单测覆盖领域层（方位 / 平滑 / 旋转矢量 / 磁场干扰 / 倾角 / 方向锁定 / 竖持瞄准 / EGM96 换算 / 主题与触感配置 / 地理坐标格式化 / 定位状态、provider 选择与最新定位选择 / 离线 WMM2025）、传感器精度映射、响应式布局规则、界面状态派生、主界面提示优先级、顶部传感器状态解析与精度提示去重、校准分步引导与精度历史合并、定位提示映射、触感上升沿逻辑、ViewModel（含定位权限与精度切换、自动磁偏角、EGM96 异步就绪重算、方向锁定、竖持瞄准、精度历史与触感开关、重试定位），均已通过；Compose UI 与真机传感器 / 定位链路仍无仪器测试，需模拟器或真机运行。
-- [x] **单测 / 构建 CI 流水线**：仓库已配置 `.cnb.yml`：推送 `main` 后执行 `build-and-test`（`:app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck`），并同步到 GitHub 同名仓库；本地仍可手动执行同等命令。
+- [x] **单测 / 构建 / 覆盖率 CI 流水线（0.0.6）**：`.cnb.yml` 的 `main.push` 作业 `build-and-test` 与 `main.pull_request` 作业 `pull-request-check` 均执行 `:app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck :app:koverXmlReportDebug :app:koverVerifyDebug`；PR 作业不引用密钥、不同步 GitHub，`sync-to-github` 仍仅在 `main.push` 执行。`app/build.gradle.kts` 为 debug 变体配置 Kover 行覆盖率门槛 `minBound(20)`（当前基线 24.77%，余量约 4.8 个百分点），本地全量重跑 211 项单测全部通过（0 失败 / 0 错误 / 0 跳过），`ktlintCheck` 0 告警，`koverVerifyDebug` 通过。
 
 ## 图标
 
 - [x] 已接入 ZenKit v2 图标包 `compass` 正式图标（深海蓝 #1A6F8C，四向断开圆环 + 55% / 白色双色指针 + 中心轴）：432×432 自适应前景 / 背景 PNG（`mipmap-xxxhdpi`）+ 五档密度传统 `ic_launcher.png` / `ic_launcher_round.png` 兜底 + `mipmap-anydpi-v26` 自适应配置，移除原有矢量图标。图标包未提供 monochrome 单色层，未接入 API 33+ 主题图标。
 
 ## 验证记录
+
+### 本轮（2027-01-01 凌晨，0.0.6 CI 与覆盖率铺设，仅工程配置与文档）
+
+- [x] **CI 与覆盖率门禁**：`.cnb.yml` 的 `main.push` 作业 `build-and-test` 与 `main.pull_request` 作业 `pull-request-check` 均执行单测、debug 构建、ktlint、Kover XML 报告与覆盖率门槛验证；PR 作业不引用密钥、不同步 GitHub，`sync-to-github` 仍仅在 `main.push` 执行；`app/build.gradle.kts` 增加 debug 变体 Kover 规则 `minBound(20)`（行覆盖率不低于 20%，相对 24.77% 基线留出约 4.8 个百分点余量）。
+- [x] **单测与构建**：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck :app:koverXmlReportDebug :app:koverVerifyDebug -PzenkitCommonPath=F:/code/h1s97x/zenkit-common --offline --console=plain` 成功（先 `--rerun-tasks` 全量重跑，再在版本升至 0.0.6 后复跑）；**211 项单测全部通过**（23 个测试类 XML，0 失败 / 0 错误 / 0 跳过），未发现此前提醒的 25 项既有单测失败，本轮未跳过测试、未放宽门槛；`ktlintCheck` 0 项告警；`koverVerifyDebug` 通过；未改业务功能、未新增运行时依赖、未引入 GPL/AGPL 代码。
+- [x] **APK**：`app/build/outputs/apk/debug/app-debug.apk`，12,451,513 字节（约 11.87 MiB，2027-01-01 03:10）；`aapt2 dump badging` 核对 `versionCode=6`、`versionName=0.0.6`、`compileSdkVersion=36`、`minSdkVersion=26`、`targetSdkVersion=36`；权限仍仅定位相关，未申请 `INTERNET`。
+- [x] **Kover 基线**（211 项单测，`:app:koverXmlReportDebug`）：行 847 / 3419（24.77%）、指令 6114 / 30262（20.20%）、分支 720 / 1746（41.24%）、方法 146 / 370（39.46%）、类 52 / 88（59.09%）；已同步 `docs/ENGINEERING.md` 与 README「CI 与覆盖率」章节。
+- [ ] **未验证项**：本轮未启动模拟器 / 未上真机；CNB 远端流水线的实际执行结果（`main.push` 与 `pull_request` 两条作业、`sync-to-github` 仅 main.push 触发）待在 CNB 平台确认；此前各版本真机验收项仍保持未验证。
 
 ### 本轮（2026-12-31 凌晨，0.0.5 健壮性修复、设置开关无障碍与基线刷新，仅 JVM 单测与构建）
 
