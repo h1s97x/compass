@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.0.6] - 2027-01-01
+
+### 变更
+
+- CI 流水线完善：`.cnb.yml` 的 `main.push` 作业 `build-and-test` 增加 `:app:koverXmlReportDebug` 与 `:app:koverVerifyDebug`；新增 `main.pull_request` 作业 `pull-request-check`，运行同等单测、构建、ktlint 与覆盖率检查，不引用密钥、不同步 GitHub；`sync-to-github` 仍仅在 `main.push` 执行。
+- 接入覆盖率门禁：`app/build.gradle.kts` 为 debug 变体配置 Kover `verify` 规则 `minBound(20)`（行覆盖率不低于 20%），按当前 24.77% 基线留出约 4.8 个百分点余量；未新增运行时依赖。
+- README 新增「CI 与覆盖率」章节，同步 `docs/ENGINEERING.md` 与 `TODO.md` 的流水线、门槛与本地基线记录。
+- 版本号升至 `0.0.6`（`VERSION_NAME=0.0.6`，`VERSION_CODE=6`），包名 / `applicationId` 保持不变；未改业务功能，未新增权限或第三方运行时依赖，未引入 GPL/AGPL 代码。
+
+### 测试
+
+- 全量重跑现有 211 项 JVM 单元测试全部通过（23 个测试类，0 失败 / 0 错误 / 0 跳过），`ktlintCheck` 0 告警，`:app:koverVerifyDebug` 通过；本轮未新增单测。
+
 ## [0.0.5] - 2026-12-31
 
 ### 变更
