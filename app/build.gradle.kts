@@ -35,3 +35,15 @@ dependencies {
 
     testImplementation(kotlin("test-junit"))
 }
+
+kover {
+    reports {
+        variant("debug") {
+            verify {
+                rule {
+                    minBound(20)
+                }
+            }
+        }
+    }
+}
